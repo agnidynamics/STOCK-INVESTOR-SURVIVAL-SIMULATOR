@@ -1,0 +1,16 @@
+{
+    "name": "StockSim.Data",
+    "rootNamespace": "StockSim.Data",
+    "references": [
+        "StockSim.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
