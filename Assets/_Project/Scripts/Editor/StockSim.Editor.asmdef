@@ -4,7 +4,9 @@
     "references": [
         "StockSim.Core",
         "StockSim.Data",
-        "StockSim.Runtime"
+        "StockSim.Runtime",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"
