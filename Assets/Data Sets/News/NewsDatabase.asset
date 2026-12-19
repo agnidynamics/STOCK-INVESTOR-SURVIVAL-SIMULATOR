@@ -1,0 +1,424 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60d530e72b42d4940ba4e8729905accf, type: 3}
+  m_Name: NewsDatabase
+  m_EditorClassIdentifier: StockSim.Data::StockSim.Data.NewsDatabase
+  morningNews:
+  - newsId: MORN_001
+    headline: Enterprise Cloud Spending Accelerates Across US Data Centers
+    body: Quarterly procurement surveys show Fortune 500 IT budgets rising sharply for server upgrades, cloud storage, and enterprise software renewals.
+    newsType: 0
+    positiveSectors: 00000000i
+    negativeSectors: 
+  - newsId: MORN_002
+    headline: Semiconductor Export Licensing Delays Weigh on Chipmakers
+    body: Updated federal compliance reviews have slowed overseas shipments of advanced processors and networking silicon heading into the new quarter.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 00000000i
+  - newsId: MORN_003
+    headline: AI Infrastructure Tax Credit Clears Senate Committee
+    body: Lawmakers advanced targeted depreciation incentives for domestic computing clusters and fiber backbone expansion, boosting sentiment for tech and telecom.
+    newsType: 0
+    positiveSectors: 0000000009000000i
+    negativeSectors: 
+  - newsId: MORN_004
+    headline: FDA Fast-Tracks Next-Generation Outpatient Diagnostic Systems
+    body: Streamlined clearance pathways are expected to shorten commercialization timelines for hospital equipment makers and clinical labs nationwide.
+    newsType: 0
+    positiveSectors: 01000000i
+    negativeSectors: 
+  - newsId: MORN_005
+    headline: Federal Reimbursement Cuts Trim Hospital Margin Forecasts
+    body: Newly published outpatient billing schedules project lower annual payment growth across diagnostic imaging and specialty surgical centers.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 01000000i
+  - newsId: MORN_006
+    headline: Biomedical Patent Expansion Lifts Pharma and Specialty Chem Suppliers
+    body: Stronger exclusivity protections are encouraging higher R&D commitments from drugmakers and the specialty chemical labs supplying active ingredients.
+    newsType: 0
+    positiveSectors: 0100000007000000i
+    negativeSectors: 
+  - newsId: MORN_007
+    headline: Regional Bank Lending Margins Widen on Steady Loan Demand
+    body: Commercial borrowers reported healthy credit availability while net interest spreads strengthened across mid-sized and national deposit institutions.
+    newsType: 0
+    positiveSectors: 02000000i
+    negativeSectors: 
+  - newsId: MORN_008
+    headline: Regulators Propose Higher Capital Buffer Rules for US Lenders
+    body: Draft reserve standards would require large and regional banks to retain more tier-one equity, pressuring near-term lending capacity and return targets.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 02000000i
+  - newsId: MORN_009
+    headline: US Crude Inventories Draw Down Ahead of Peak Summer Travel
+    body: Weekly energy storage reports showed sharper-than-expected gasoline and distillate declines, lifting refining margins and upstream producer outlooks.
+    newsType: 0
+    positiveSectors: 03000000i
+    negativeSectors: 
+  - newsId: MORN_010
+    headline: Mild Weather Forecast Pushes Natural Gas Futures Lower
+    body: Updated seasonal temperature models point to reduced utility heating and cooling demand, trimming wholesale price expectations for energy producers.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 03000000i
+  - newsId: MORN_011
+    headline: US Light Vehicle Sales Beat Consensus on Fleet Refresh Orders
+    body: Commercial delivery operators and rental fleets accelerated orders for new crossovers and light trucks, lifting dealer inventories and assembly run rates.
+    newsType: 0
+    positiveSectors: 04000000i
+    negativeSectors: 
+  - newsId: MORN_012
+    headline: Rising Auto Loan Delinquencies Cool Showroom Traffic
+    body: Credit bureau data revealed higher late-payment rates among subprime buyers, prompting lenders to tighten financing terms for new vehicle purchases.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 04000000i
+  - newsId: MORN_013
+    headline: Pentagon Releases Multi-Year Radar and Airframe Modernization Plan
+    body: Updated procurement blueprints outline expanded domestic spending on naval vessels, tactical vehicles, and encrypted satellite command networks.
+    newsType: 0
+    positiveSectors: 05000000i
+    negativeSectors: 
+  - newsId: MORN_014
+    headline: Defense Appropriations Bill Stalls Over Program Audits
+    body: Extended committee hearings have delayed final authorization on several major hardware contracts, creating near-term backlog uncertainty for contractors.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 05000000i
+  - newsId: MORN_015
+    headline: Household Retail Spending Climbs on Strong Wage Growth
+    body: Commerce Department data showed resilient demand for packaged foods, home staples, and personal care items across suburban and urban markets.
+    newsType: 0
+    positiveSectors: 06000000i
+    negativeSectors: 
+  - newsId: MORN_016
+    headline: Freight and Packaging Inflation Squeezes Retail Margins
+    body: Consumer brands flagged higher corrugated box and distribution expenses that may be difficult to pass along to price-sensitive shoppers.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 06000000i
+  - newsId: MORN_017
+    headline: Industrial Coating and Fertilizer Orders Rebound in Midwest
+    body: Agricultural co-ops and manufacturing plants increased forward bookings for crop nutrients, industrial adhesives, and specialty polymers.
+    newsType: 0
+    positiveSectors: 07000000i
+    negativeSectors: 
+  - newsId: MORN_018
+    headline: EPA Tightens Wastewater Rules for Chemical Processing Plants
+    body: New environmental compliance mandates are expected to raise retrofitting and disposal expenses across bulk chemical and polymer facilities.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 07000000i
+  - newsId: MORN_019
+    headline: Sunbelt Commercial Occupancy Hits Five-Year High
+    body: Logistics hubs, medical offices, and multifamily communities reported sustained leasing velocity and firm renewal rents heading into mid-year.
+    newsType: 0
+    positiveSectors: 08000000i
+    negativeSectors: 
+  - newsId: MORN_020
+    headline: Higher Mortgage Rates Slow US Existing Home Closings
+    body: Thirty-year fixed borrowing costs edged higher this week, dampening residential buyer applications and extending average property listing times.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 08000000i
+  - newsId: MORN_021
+    headline: Rural Broadband Grant Awards Accelerate Fiber Buildouts
+    body: State telecommunications offices finalized funding disbursements aimed at expanding high-speed fiber and wireless tower coverage in underserved counties.
+    newsType: 0
+    positiveSectors: 09000000i
+    negativeSectors: 
+  - newsId: MORN_022
+    headline: Wireless Price War Compresses Carrier Subscriber Margins
+    body: Aggressive unlimited-plan promotions across national networks have raised customer acquisition costs while capping average revenue per user.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 09000000i
+  - newsId: MORN_023
+    headline: Crude Oil Rally Boosts Energy Producers but Raises Auto Costs
+    body: Tight global supply lifted benchmark oil prices, brightening upstream cash flows while pushing up fuel expenses and cooling SUV showroom demand.
+    newsType: 0
+    positiveSectors: 03000000i
+    negativeSectors: 04000000i
+  - newsId: MORN_024
+    headline: Fed Signals Higher-for-Longer Rates, Helping Banks but Hurting REITs
+    body: Firm inflation readings kept benchmark rate expectations elevated, bolstering bank net interest income while pressuring leveraged property valuations.
+    newsType: 0
+    positiveSectors: 02000000i
+    negativeSectors: 08000000i
+  - newsId: MORN_025
+    headline: Sharp Drop in Feedstock Oil Lifts Chemicals and Consumer Margins
+    body: Lower hydrocarbon input costs are improving profitability for polymer makers and packaged goods firms even as oilfield revenues soften.
+    newsType: 0
+    positiveSectors: 0700000006000000i
+    negativeSectors: 03000000i
+  - newsId: MORN_026
+    headline: Federal Budget Reallocates Infrastructure Funds to Defense Hardware
+    body: Appropriators shifted discretionary spending toward aerospace and naval security contracts while delaying commercial broadband modernization grants.
+    newsType: 0
+    positiveSectors: 05000000i
+    negativeSectors: 09000000i
+  - newsId: MORN_027
+    headline: Remote Work Surge Fuels Cloud Software While Emptying Office Towers
+    body: Enterprise hybrid-work policies continue driving software and collaboration demand, but central business district landlords face higher vacancy rates.
+    newsType: 0
+    positiveSectors: 00000000i
+    negativeSectors: 08000000i
+  - newsId: MORN_028
+    headline: Lower Interest Rate Outlook Revives Housing and Auto Financing
+    body: Bond yields retreated after softer payroll data, improving affordability for homebuyers and car shoppers while narrowing bank lending spreads.
+    newsType: 0
+    positiveSectors: 0800000004000000i
+    negativeSectors: 02000000i
+  - newsId: MORN_029
+    headline: Tariff Hike Protects Domestic Automakers but Raises Retail Prices
+    body: New import duties improved pricing power for US vehicle assembly plants while adding cost pressure to imported consumer goods and electronics.
+    newsType: 0
+    positiveSectors: 04000000i
+    negativeSectors: 0600000000000000i
+  - newsId: MORN_030
+    headline: Drug Pricing Reform Lowers Consumer Bills but Trims Healthcare Profits
+    body: Expanded federal price caps are expected to free up household discretionary spending while squeezing revenue growth at specialty healthcare firms.
+    newsType: 0
+    positiveSectors: 06000000i
+    negativeSectors: 01000000i
+  - newsId: MORN_031
+    headline: Grid Expansion Package Boosts Power Utilities and Industrial Metals
+    body: Utility transmission upgrades are generating multi-year backlogs for energy infrastructure firms even as higher borrowing rates weigh on property developers.
+    newsType: 0
+    positiveSectors: 03000000i
+    negativeSectors: 08000000i
+  - newsId: MORN_032
+    headline: Cybersecurity Mandate Lifts Tech and Defense Contractors Over Telecoms
+    body: New federal zero-trust compliance deadlines lifted demand for cloud security and tactical defense software while increasing carrier upgrade costs.
+    newsType: 0
+    positiveSectors: 0000000005000000i
+    negativeSectors: 09000000i
+  - newsId: MORN_033
+    headline: Stricter Fuel Standards Accelerate EV Orders While Dragging Refiners
+    body: Updated mileage targets prompted fleet buyers to pull forward electric vehicle orders while dampening long-term gasoline refining projections.
+    newsType: 0
+    positiveSectors: 04000000i
+    negativeSectors: 03000000i
+  - newsId: MORN_034
+    headline: Industrial Automation Wave Supports Tech and Chemicals Over Legacy Auto
+    body: Factory robotics and smart-material upgrades lifted supplier orders, though retooling downtime trimmed near-term vehicle assembly guidance.
+    newsType: 0
+    positiveSectors: 0000000007000000i
+    negativeSectors: 04000000i
+  - newsId: MORN_035
+    headline: Strong Dollar Aids US Shoppers but Hurts Defense and Chemical Exports
+    body: A firmer currency lowered imported retail input costs for consumer brands while making overseas aerospace and specialty chemical bids less competitive.
+    newsType: 0
+    positiveSectors: 06000000i
+    negativeSectors: 0500000007000000i
+  - newsId: MORN_036
+    headline: Healthcare Campus Construction Lifts Real Estate and Medical Firms
+    body: Hospital networks announced major outpatient facility builds across growing metro suburbs, boosting medical REIT leasing and healthcare capacity.
+    newsType: 0
+    positiveSectors: 0800000001000000i
+    negativeSectors: 
+  - newsId: MORN_037
+    headline: Spectrum Auction Prices Surge, Benefiting Treasury-Backed Lenders
+    body: Higher-than-expected wireless bidding pushed up financing fees for corporate banks while stretching capital budgets for telecom operators.
+    newsType: 0
+    positiveSectors: 02000000i
+    negativeSectors: 09000000i
+  - newsId: MORN_038
+    headline: Reshoring Drive Lifts Domestic Chemicals and Real Estate Logistics
+    body: Manufacturers expanding US warehousing and raw-material production signed long-term industrial leases and domestic chemical supply agreements.
+    newsType: 0
+    positiveSectors: 0700000008000000i
+    negativeSectors: 
+  - newsId: MORN_039
+    headline: Commodity Freight Bottlenecks Strain Consumer Goods and Auto Plants
+    body: Port congestion and rail scheduling delays pushed up delivery times for household staples and stamped automotive components nationwide.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 0600000004000000i
+  - newsId: MORN_040
+    headline: Tighter Credit Scoring Slows Consumer Spending and Regional Banking
+    body: Stricter underwriting guidelines lowered revolving card issuance and trimmed big-ticket household discretionary purchases across major metro areas.
+    newsType: 0
+    positiveSectors: 
+    negativeSectors: 0200000006000000i
+  - newsId: MORN_041
+    headline: Domestic Refining Expansion Raises Energy Output and Chemical Supply
+    body: New Gulf Coast processing units entered commercial service, increasing regional fuel availability and petrochemical feedstock volumes.
+    newsType: 0
+    positiveSectors: 0300000007000000i
+    negativeSectors: 
+  - newsId: MORN_042
+    headline: Next-Gen Tower Upgrades Drive Telecom Revenue and Defense Comms
+    body: Completed mid-band spectrum deployments boosted carrier network capacity while supporting encrypted tactical communications contracts.
+    newsType: 0
+    positiveSectors: 0900000005000000i
+    negativeSectors: 
+  breakingNews:
+  - newsId: BRK_001
+    headline: 'BREAKING: Major US Cloud Provider Reports Record Enterprise Backlog'
+    body: An unexpected mid-day filing revealed multi-year server and AI hosting commitments well ahead of Wall Street estimates, sparking a rally across technology stocks.
+    newsType: 1
+    positiveSectors: 00000000i
+    negativeSectors: 
+  - newsId: BRK_002
+    headline: 'BREAKING: Critical Firmware Flaw Triggers Nationwide Enterprise Patch'
+    body: Cybersecurity researchers disclosed a severe vulnerability affecting widely deployed data center hardware, raising liability concerns across the technology sector.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 00000000i
+  - newsId: BRK_003
+    headline: 'BREAKING: FDA Grants Surprise Full Approval to Breakthrough Therapy'
+    body: Federal health regulators approved a widely watched cardiac and metabolic treatment months ahead of schedule, energizing healthcare investors.
+    newsType: 1
+    positiveSectors: 01000000i
+    negativeSectors: 
+  - newsId: BRK_004
+    headline: 'BREAKING: Safety Review Halts Late-Stage Clinical Trial Enrollment'
+    body: An independent monitoring board recommended pausing patient dosing pending additional data review, weighing sharply on healthcare shares.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 01000000i
+  - newsId: BRK_005
+    headline: 'BREAKING: Major US Banks Pass Federal Stress Test With Excess Capital'
+    body: Mid-day central bank results cleared top lenders to expand commercial lending and reinforce balance sheets with strong liquidity cushions.
+    newsType: 1
+    positiveSectors: 02000000i
+    negativeSectors: 
+  - newsId: BRK_006
+    headline: 'BREAKING: Regional Credit Union Warns of Rising Commercial Defaults'
+    body: An unscheduled reserve charge linked to distressed office borrowers rattled banking sentiment and pushed financial stocks lower.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 02000000i
+  - newsId: BRK_007
+    headline: 'BREAKING: Pipeline Outage Tightens US Mid-Continent Fuel Supplies'
+    body: An unplanned compressor shutdown reduced crude throughput along a major transit corridor, lifting domestic energy pricing expectations.
+    newsType: 1
+    positiveSectors: 03000000i
+    negativeSectors: 
+  - newsId: BRK_008
+    headline: 'BREAKING: OPEC+ Signals Unexpected Production Output Increase'
+    body: Delegates announced plans to restore additional barrels sooner than forecast, sending benchmark oil prices and energy stocks sharply lower.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 03000000i
+  - newsId: BRK_009
+    headline: 'BREAKING: Breakthrough Solid-State Battery Cuts EV Charge Time in Half'
+    body: Independent lab validation confirmed higher energy density and lower cell costs, igniting strong buying across US automotive manufacturers.
+    newsType: 1
+    positiveSectors: 04000000i
+    negativeSectors: 
+  - newsId: BRK_010
+    headline: 'BREAKING: Federal Regulators Order Immediate Brake Module Recall'
+    body: Safety inspectors mandated inspections across hundreds of thousands of late-model trucks and SUVs, raising warranty expense concerns for automakers.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 04000000i
+  - newsId: BRK_011
+    headline: 'BREAKING: Emergency Defense Supplemental Clears Congress'
+    body: Bipartisan leadership finalized accelerated funding for munitions replenishment, radar upgrades, and naval readiness contracts.
+    newsType: 1
+    positiveSectors: 05000000i
+    negativeSectors: 
+  - newsId: BRK_012
+    headline: 'BREAKING: Major Aerospace Test Flight Scrubbed Over Propulsion Fault'
+    body: An aborted mid-morning engine test pushed back delivery schedules on a flagship defense program, pressuring sector valuations.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 05000000i
+  - newsId: BRK_013
+    headline: 'BREAKING: Surprise Consumer Confidence Jump Fuels Retail Rally'
+    body: Mid-day survey data recorded the strongest household spending sentiment in fourteen months, lifting packaged food and retail stocks.
+    newsType: 1
+    positiveSectors: 06000000i
+    negativeSectors: 
+  - newsId: BRK_014
+    headline: 'BREAKING: Nationwide Cold-Chain Recall Hits Packaged Food Brands'
+    body: Distributors pulled multiple staple product lines after a third-party inspection issue, pressuring margins across consumer goods companies.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 06000000i
+  - newsId: BRK_015
+    headline: 'BREAKING: Global Grain Shortage Drives Urgent Fertilizer Restocking'
+    body: International export curbs sparked sudden forward orders for domestic crop nutrients and specialty agricultural chemicals.
+    newsType: 1
+    positiveSectors: 07000000i
+    negativeSectors: 
+  - newsId: BRK_016
+    headline: 'BREAKING: Fire Halts Production at Gulf Coast Polymer Complex'
+    body: Emergency crews contained a blaze at a key resin facility, disrupting specialty material deliveries and raising outage costs for chemical firms.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 07000000i
+  - newsId: BRK_017
+    headline: 'BREAKING: Treasury Yields Plunge After Cooling Inflation Print'
+    body: Sudden bond-market repricing lowered commercial refinancing expectations and boosted real estate investment trusts across the board.
+    newsType: 1
+    positiveSectors: 08000000i
+    negativeSectors: 
+  - newsId: BRK_018
+    headline: 'BREAKING: Anchor Tenant Exits Flagship Urban Office Portfolio'
+    body: A surprise lease termination notice left millions of square feet returning to the market, pressuring commercial real estate valuations.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 08000000i
+  - newsId: BRK_019
+    headline: 'BREAKING: FCC Approves Accelerated Mid-Band Spectrum Deployment'
+    body: Cleared interference rules allow national carriers to activate high-capacity wireless channels immediately, cutting projected network build costs.
+    newsType: 1
+    positiveSectors: 09000000i
+    negativeSectors: 
+  - newsId: BRK_020
+    headline: 'BREAKING: Severe Fiber Cut Disrupts Regional Wireless Service'
+    body: Multiple metropolitan zones reported prolonged voice and data outages after construction damage severed a primary telecom backbone trunk.
+    newsType: 1
+    positiveSectors: 
+    negativeSectors: 09000000i
+  - newsId: BRK_021
+    headline: 'BREAKING: Surprise Rate Hike Jolts Banks Higher, Hits Real Estate'
+    body: An unexpected hawkish policy statement widened bank net interest margins while triggering immediate repricing across rate-sensitive property stocks.
+    newsType: 1
+    positiveSectors: 02000000i
+    negativeSectors: 08000000i
+  - newsId: BRK_022
+    headline: 'BREAKING: Diesel Spike Boosts Energy While Squeezing Consumer & Auto'
+    body: A sudden surge in distillate prices bolstered energy producer margins but raised immediate freight and fuel headwinds for retail and automotive firms.
+    newsType: 1
+    positiveSectors: 03000000i
+    negativeSectors: 0600000004000000i
+  - newsId: BRK_023
+    headline: 'BREAKING: Export Ban Lifts US Chemicals, Weighs on Tech Hardware'
+    body: Emergency trade restrictions boosted domestic raw-material suppliers while disrupting specialty electronics component imports.
+    newsType: 1
+    positiveSectors: 07000000i
+    negativeSectors: 00000000i
+  - newsId: BRK_024
+    headline: 'BREAKING: Satellite Contract Win Boosts Defense Over Commercial Telecom'
+    body: Regulators shifted reserved spectrum rights toward national security communications, lifting defense contractors while trimming carrier expansion plans.
+    newsType: 1
+    positiveSectors: 05000000i
+    negativeSectors: 09000000i
+  - newsId: BRK_025
+    headline: 'BREAKING: Emergency Health Mandate Aids Healthcare, Slows Retail Traffic'
+    body: Temporary public health guidance spurred clinic visits and diagnostic demand while curbing foot traffic at malls and big-box consumer outlets.
+    newsType: 1
+    positiveSectors: 01000000i
+    negativeSectors: 06000000i
+  - newsId: BRK_026
+    headline: 'BREAKING: Oil Price Collapse Lifts Auto & Consumer, Hits Energy Hard'
+    body: A steep selloff in crude futures boosted household purchasing power and auto demand expectations while slashing near-term energy revenue forecasts.
+    newsType: 1
+    positiveSectors: 0400000006000000i
+    negativeSectors: 03000000i

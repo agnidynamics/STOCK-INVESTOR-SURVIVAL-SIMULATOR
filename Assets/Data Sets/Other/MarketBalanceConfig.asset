@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc51291235bcd8c4daadb5ea0e6d0484, type: 3}
+  m_Name: MarketBalanceConfig
+  m_EditorClassIdentifier: StockSim.Data::StockSim.Data.MarketBalanceConfig
+  safeTier:
+    normalDailyRange: 0.015
+    newsMultiplier: 0.8
+    maxClamp: 0.04
+    intradayNoiseFactor: 0.004
+  steadyTier:
+    normalDailyRange: 0.03
+    newsMultiplier: 1
+    maxClamp: 0.06
+    intradayNoiseFactor: 0.008
+  riskyTier:
+    normalDailyRange: 0.07
+    newsMultiplier: 1.5
+    maxClamp: 0.1
+    intradayNoiseFactor: 0.015
+  morningNewsBaseMin: 0.02
+  morningNewsBaseMax: 0.03
+  breakingNewsBaseMin: 0.02
+  breakingNewsBaseMax: 0.05
+  fadeProbability: 0.2
+  fadeReversalFactor: 0.5
+  gapRatioMin: 0.35
+  gapRatioMax: 0.55
+  fadeOpenGapRatio: 0.3
+  breakingProbStart: 0.3
+  breakingProbStep: 0.2
+  breakingProbMax: 1
+  maxBreakingNewsPerDay: 1
+  maxBreakingNewsPerWeek: 3
+  baseTimeScale: 68
+  inGameSecondsPerTick: 68
+  familyMoodBoostOnPassTime: 5
+  cursorSensitivity: 1
+  startingCash: 5000
+  startingLoan: 10000
+  startingFamilyMood: 75

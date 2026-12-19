@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+
+namespace StockSim.Core.Persistence
+{
+    public static class SaveLoadSerializer
+    {
+        public static string Serialize(SaveDataDto dto, bool prettyPrint = true)
+        {
+            if (dto == null) throw new ArgumentNullException(nameof(dto));
+
+            var mood = dto.FamilyMood ?? new FamilyMoodDto();
+            var clock = dto.Clock ?? new ClockSaveDto();
+            var news = dto.News ?? new NewsSchedulerSaveDto();
+
+            var root = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["schemaVersion"] = dto.SchemaVersion,
+                ["availableCash"] = dto.AvailableCash,
+                ["outstandingLoan"] = dto.OutstandingLoan,
+                ["missedEmiCount"] = dto.MissedEmiCount,
+                ["missedBillCount"] = dto.MissedBillCount,
+                ["familyMood"] = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["father"] = mood.Father,
+                    ["wife"] = mood.Wife,
+                    ["daughter"] = mood.Daughter
+                },
+                ["rngState"] = dto.RngState ?? "0",
+                ["clock"] = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["currentDateIso"] = clock.CurrentDateIso ?? "2025-06-02",
+                    ["dayNumber"] = clock.DayNumber,
+                    ["inGameSeconds"] = clock.InGameSeconds,
+                    ["speedMultiplier"] = clock.SpeedMultiplier,
+                    ["isPaused"] = clock.IsPaused,
+                    ["marketOpenedToday"] = clock.MarketOpenedToday,
+                    ["marketClosedToday"] = clock.MarketClosedToday,
+                    ["nextPricingTickSeconds"] = clock.NextPricingTickSeconds,
+                    ["lastRecordedHour"] = clock.LastRecordedHour
+                },
+                ["news"] = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["morningPoolIds"] = ToObjectList(news.MorningPoolIds),
+                    ["breakingPoolIds"] = ToObjectList(news.BreakingPoolIds),
+                    ["currentBreakingNewsProbability"] = news.CurrentBreakingNewsProbability,
+                    ["breakingNewsCountThisWeek"] = news.BreakingNewsCountThisWeek,
+                    ["currentMorningNewsId"] = news.CurrentMorningNewsId ?? string.Empty,
+                    ["hasScheduledBreakingToday"] = news.HasScheduledBreakingToday,
+                    ["scheduledBreakingNewsId"] = news.ScheduledBreakingNewsId ?? string.Empty,
+                    ["scheduledBreakingTriggerSeconds"] = news.ScheduledBreakingTriggerSeconds,
+                    ["breakingTriggeredToday"] = news.BreakingTriggeredToday,
+                    ["todayDisplayedNewsIds"] = ToObjectList(news.TodayDisplayedNewsIds)
+                },
+                ["companies"] = SerializeCompanies(dto.Companies),
+                ["holdings"] = SerializeHoldings(dto.Holdings)
+            };
+
+            return SimpleJson.Serialize(root, prettyPrint);
+        }
+
+        public static SaveDataDto Deserialize(string json)
+        {
+            var root = SimpleJson.Deserialize(json) as Dictionary<string, object>;
+            if (root == null)
+            {
+                throw new FormatException("Save JSON root must be an object.");
+            }
+
+            var dto = new SaveDataDto
+            {
+                SchemaVersion = GetInt(root, "schemaVersion", 1),
+                AvailableCash = GetDouble(root, "availableCash", 5000.00d),
+                OutstandingLoan = GetDouble(root, "outstandingLoan", 10000.00d),
+                MissedEmiCount = GetInt(root, "missedEmiCount", 0),
+                MissedBillCount = GetInt(root, "missedBillCount", 0),
+                RngState = GetString(root, "rngState", "0")
+            };
+
+            if (TryGetDict(root, "familyMood", out var moodDict))
+            {
+                dto.FamilyMood = new FamilyMoodDto
+                {
+                    Father = GetInt(moodDict, "father", 75),
+                    Wife = GetInt(moodDict, "wife", 75),
+                    Daughter = GetInt(moodDict, "daughter", 75)
+                };
+            }
+
+            if (TryGetDict(root, "clock", out var clockDict))
+            {
+                dto.Clock = new ClockSaveDto
+                {
+                    CurrentDateIso = GetString(clockDict, "currentDateIso", "2025-06-02"),
+                    DayNumber = GetInt(clockDict, "dayNumber", 1),
+                    InGameSeconds = GetDouble(clockDict, "inGameSeconds", 21600.0d),
+                    SpeedMultiplier = GetDouble(clockDict, "speedMultiplier", 1.0d),
+                    IsPaused = GetBool(clockDict, "isPaused", false),
+                    MarketOpenedToday = GetBool(clockDict, "marketOpenedToday", false),
+                    MarketClosedToday = GetBool(clockDict, "marketClosedToday", false),
+                    NextPricingTickSeconds = GetDouble(clockDict, "nextPricingTickSeconds", 36068.0d),
+                    LastRecordedHour = GetInt(clockDict, "lastRecordedHour", 9)
+                };
+            }
+
+            if (TryGetDict(root, "news", out var newsDict))
+            {
+                dto.News = new NewsSchedulerSaveDto
+                {
+                    MorningPoolIds = GetStringList(newsDict, "morningPoolIds"),
+                    BreakingPoolIds = GetStringList(newsDict, "breakingPoolIds"),
+                    CurrentBreakingNewsProbability = GetDouble(newsDict, "currentBreakingNewsProbability", 0.30d),
+                    BreakingNewsCountThisWeek = GetInt(newsDict, "breakingNewsCountThisWeek", 0),
+                    CurrentMorningNewsId = GetString(newsDict, "currentMorningNewsId", string.Empty),
+                    HasScheduledBreakingToday = GetBool(newsDict, "hasScheduledBreakingToday", false),
+                    ScheduledBreakingNewsId = GetString(newsDict, "scheduledBreakingNewsId", string.Empty),
+                    ScheduledBreakingTriggerSeconds = GetDouble(newsDict, "scheduledBreakingTriggerSeconds", -1.0d),
+                    BreakingTriggeredToday = GetBool(newsDict, "breakingTriggeredToday", false),
+                    TodayDisplayedNewsIds = GetStringList(newsDict, "todayDisplayedNewsIds")
+                };
+            }
+
+            dto.Companies = DeserializeCompanies(root);
+            dto.Holdings = DeserializeHoldings(root);
+
+            return dto;
+        }
+
+        private static List<object> SerializeCompanies(List<CompanySaveDto> companies)
+        {
+            var list = new List<object>();
+            if (companies == null) return list;
+
+            for (int i = 0; i < companies.Count; i++)
+            {
+                CompanySaveDto c = companies[i];
+                var hourly = new List<object>();
+                if (c.TodayHourlyPoints != null)
+                {
+                    for (int j = 0; j < c.TodayHourlyPoints.Count; j++)
+                    {
+                        hourly.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+                        {
+                            ["hour"] = c.TodayHourlyPoints[j].Hour,
+                            ["price"] = c.TodayHourlyPoints[j].Price
+                        });
+                    }
+                }
+
+                var daily = new List<object>();
+                if (c.DailyClosingHistory != null)
+                {
+                    for (int j = 0; j < c.DailyClosingHistory.Count; j++)
+                    {
+                        daily.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+                        {
+                            ["dayNumber"] = c.DailyClosingHistory[j].DayNumber,
+                            ["dateIso"] = c.DailyClosingHistory[j].DateIso ?? string.Empty,
+                            ["closePrice"] = c.DailyClosingHistory[j].ClosePrice
+                        });
+                    }
+                }
+
+                list.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["companyId"] = c.CompanyId ?? string.Empty,
+                    ["previousClose"] = c.PreviousClose,
+                    ["openPrice"] = c.OpenPrice,
+                    ["currentPrice"] = c.CurrentPrice,
+                    ["targetPrice"] = c.TargetPrice,
+                    ["affectedByMorningNews"] = c.AffectedByMorningNews,
+                    ["morningFadeOccurred"] = c.MorningFadeOccurred,
+                    ["hasNewsImpactToday"] = c.HasNewsImpactToday,
+                    ["accumulatedNewsTargetImpact"] = c.AccumulatedNewsTargetImpact,
+                    ["todayHourlyPoints"] = hourly,
+                    ["dailyClosingHistory"] = daily
+                });
+            }
+
+            return list;
+        }
+
+        private static List<object> SerializeHoldings(List<HoldingSaveDto> holdings)
+        {
+            var list = new List<object>();
+            if (holdings == null) return list;
+
+            for (int i = 0; i < holdings.Count; i++)
+            {
+                HoldingSaveDto h = holdings[i];
+                list.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["companyId"] = h.CompanyId ?? string.Empty,
+                    ["sharesOwned"] = h.SharesOwned,
+                    ["averagePurchasePrice"] = h.AveragePurchasePrice,
+                    ["remainingCostBasis"] = h.RemainingCostBasis
+                });
+            }
+
+            return list;
+        }
+
+        private static List<CompanySaveDto> DeserializeCompanies(Dictionary<string, object> root)
+        {
+            var result = new List<CompanySaveDto>();
+            if (!TryGetList(root, "companies", out var list)) return result;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (!(list[i] is Dictionary<string, object> d)) continue;
+                var c = new CompanySaveDto
+                {
+                    CompanyId = GetString(d, "companyId", string.Empty),
+                    PreviousClose = GetDouble(d, "previousClose", 1.00d),
+                    OpenPrice = GetDouble(d, "openPrice", 1.00d),
+                    CurrentPrice = GetDouble(d, "currentPrice", 1.00d),
+                    TargetPrice = GetDouble(d, "targetPrice", 1.00d),
+                    AffectedByMorningNews = GetBool(d, "affectedByMorningNews", false),
+                    MorningFadeOccurred = GetBool(d, "morningFadeOccurred", false),
+                    HasNewsImpactToday = GetBool(d, "hasNewsImpactToday", false),
+                    AccumulatedNewsTargetImpact = GetDouble(d, "accumulatedNewsTargetImpact", 0.0d)
+                };
+
+                if (TryGetList(d, "todayHourlyPoints", out var hourly))
+                {
+                    for (int j = 0; j < hourly.Count; j++)
+                    {
+                        if (!(hourly[j] is Dictionary<string, object> hp)) continue;
+                        c.TodayHourlyPoints.Add(new HourlyPointSaveDto
+                        {
+                            Hour = GetInt(hp, "hour", 10),
+                            Price = GetDouble(hp, "price", 1.00d)
+                        });
+                    }
+                }
+
+                if (TryGetList(d, "dailyClosingHistory", out var daily))
+                {
+                    for (int j = 0; j < daily.Count; j++)
+                    {
+                        if (!(daily[j] is Dictionary<string, object> dc)) continue;
+                        c.DailyClosingHistory.Add(new DailyCloseSaveDto
+                        {
+                            DayNumber = GetInt(dc, "dayNumber", 1),
+                            DateIso = GetString(dc, "dateIso", string.Empty),
+                            ClosePrice = GetDouble(dc, "closePrice", 1.00d)
+                        });
+                    }
+                }
+
+                result.Add(c);
+            }
+
+            return result;
+        }
+
+        private static List<HoldingSaveDto> DeserializeHoldings(Dictionary<string, object> root)
+        {
+            var result = new List<HoldingSaveDto>();
+            if (!TryGetList(root, "holdings", out var list)) return result;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (!(list[i] is Dictionary<string, object> d)) continue;
+                result.Add(new HoldingSaveDto
+                {
+                    CompanyId = GetString(d, "companyId", string.Empty),
+                    SharesOwned = GetInt(d, "sharesOwned", 0),
+                    AveragePurchasePrice = GetDouble(d, "averagePurchasePrice", 0.0d),
+                    RemainingCostBasis = GetDouble(d, "remainingCostBasis", 0.0d)
+                });
+            }
+
+            return result;
+        }
+
+        private static List<object> ToObjectList(List<string> source)
+        {
+            var list = new List<object>();
+            if (source == null) return list;
+            for (int i = 0; i < source.Count; i++)
+            {
+                list.Add(source[i] ?? string.Empty);
+            }
+            return list;
+        }
+
+        private static bool TryGetDict(Dictionary<string, object> parent, string key, out Dictionary<string, object> value)
+        {
+            if (parent.TryGetValue(key, out object obj) && obj is Dictionary<string, object> dict)
+            {
+                value = dict;
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        private static bool TryGetList(Dictionary<string, object> parent, string key, out List<object> value)
+        {
+            if (parent.TryGetValue(key, out object obj) && obj is List<object> list)
+            {
+                value = list;
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        private static string GetString(Dictionary<string, object> dict, string key, string fallback)
+        {
+            return dict.TryGetValue(key, out object obj) && obj is string s ? s : fallback;
+        }
+
+        private static double GetDouble(Dictionary<string, object> dict, string key, double fallback)
+        {
+            return dict.TryGetValue(key, out object obj) && obj is double d ? d : fallback;
+        }
+
+        private static int GetInt(Dictionary<string, object> dict, string key, int fallback)
+        {
+            return dict.TryGetValue(key, out object obj) && obj is double d ? (int)Math.Round(d) : fallback;
+        }
+
+        private static bool GetBool(Dictionary<string, object> dict, string key, bool fallback)
+        {
+            return dict.TryGetValue(key, out object obj) && obj is bool b ? b : fallback;
+        }
+
+        private static List<string> GetStringList(Dictionary<string, object> dict, string key)
+        {
+            var result = new List<string>();
+            if (!TryGetList(dict, key, out var list)) return result;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] is string s) result.Add(s);
+            }
+            return result;
+        }
+    }
+}

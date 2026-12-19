@@ -1,0 +1,150 @@
+using System;
+using StockSim.Core.Market;
+using UnityEngine;
+
+namespace StockSim.Data
+{
+    [Serializable]
+    public sealed class RiskTierBalanceData
+    {
+        public double normalDailyRange;
+        public double newsMultiplier;
+        public double maxClamp;
+        public double intradayNoiseFactor;
+
+        public RiskTierBalanceData(double normalDailyRange, double newsMultiplier, double maxClamp, double intradayNoiseFactor)
+        {
+            this.normalDailyRange = normalDailyRange;
+            this.newsMultiplier = newsMultiplier;
+            this.maxClamp = maxClamp;
+            this.intradayNoiseFactor = intradayNoiseFactor;
+        }
+
+        public RiskTierBalance ToCore()
+        {
+            return new RiskTierBalance(normalDailyRange, newsMultiplier, maxClamp, intradayNoiseFactor);
+        }
+    }
+
+    [CreateAssetMenu(fileName = "MarketBalanceConfig", menuName = "StockSim/Data/Market Balance Config")]
+    public sealed class MarketBalanceConfig : ScriptableObject
+    {
+        [Header("Risk Tier Volatility & Multipliers (SDD v1.2 §3.4)")]
+        [SerializeField] private RiskTierBalanceData safeTier = new RiskTierBalanceData(0.015d, 0.80d, 0.04d, 0.004d);
+        [SerializeField] private RiskTierBalanceData steadyTier = new RiskTierBalanceData(0.030d, 1.00d, 0.06d, 0.008d);
+        [SerializeField] private RiskTierBalanceData riskyTier = new RiskTierBalanceData(0.070d, 1.50d, 0.10d, 0.015d);
+
+        [Header("News Impact, Fade & Opening Gaps (SDD v1.2 §5.4)")]
+        [SerializeField] private double morningNewsBaseMin = 0.02d;
+        [SerializeField] private double morningNewsBaseMax = 0.03d;
+        [SerializeField] private double breakingNewsBaseMin = 0.02d;
+        [SerializeField] private double breakingNewsBaseMax = 0.05d;
+        [SerializeField] private double fadeProbability = 0.20d;
+        [SerializeField] private double fadeReversalFactor = 0.50d;
+        [SerializeField] private double gapRatioMin = 0.35d;
+        [SerializeField] private double gapRatioMax = 0.55d;
+        [SerializeField] private double fadeOpenGapRatio = 0.30d;
+
+        [Header("Breaking News Schedule (SDD v1.2 §5.2)")]
+        [SerializeField] private double breakingProbStart = 0.30d;
+        [SerializeField] private double breakingProbStep = 0.20d;
+        [SerializeField] private double breakingProbMax = 1.00d;
+        [SerializeField] private int maxBreakingNewsPerDay = 1;
+        [SerializeField] private int maxBreakingNewsPerWeek = 3;
+
+        [Header("Time & Simulation (SDD v1.2 §6.3, §11.1)")]
+        [SerializeField] private double baseTimeScale = 61200.0d / 900.0d;
+        [SerializeField] private double inGameSecondsPerTick = 68.0d;
+        [SerializeField] private int familyMoodBoostOnPassTime = 5;
+        [SerializeField] private double cursorSensitivity = 1.0d;
+
+        [Header("Starting Household Defaults")]
+        [SerializeField] private double startingCash = 5000.00d;
+        [SerializeField] private double startingLoan = 10000.00d;
+        [SerializeField] private int startingFamilyMood = 75;
+
+        public RiskTierBalanceData SafeTier => safeTier;
+        public RiskTierBalanceData SteadyTier => steadyTier;
+        public RiskTierBalanceData RiskyTier => riskyTier;
+        public double MorningNewsBaseMin => morningNewsBaseMin;
+        public double MorningNewsBaseMax => morningNewsBaseMax;
+        public double BreakingNewsBaseMin => breakingNewsBaseMin;
+        public double BreakingNewsBaseMax => breakingNewsBaseMax;
+        public double FadeProbability => fadeProbability;
+        public double FadeReversalFactor => fadeReversalFactor;
+        public double GapRatioMin => gapRatioMin;
+        public double GapRatioMax => gapRatioMax;
+        public double FadeOpenGapRatio => fadeOpenGapRatio;
+        public double BreakingProbStart => breakingProbStart;
+        public double BreakingProbStep => breakingProbStep;
+        public double BreakingProbMax => breakingProbMax;
+        public int MaxBreakingNewsPerDay => maxBreakingNewsPerDay;
+        public int MaxBreakingNewsPerWeek => maxBreakingNewsPerWeek;
+        public double BaseTimeScale => baseTimeScale;
+        public double InGameSecondsPerTick => inGameSecondsPerTick;
+        public int FamilyMoodBoostOnPassTime => familyMoodBoostOnPassTime;
+        public double CursorSensitivity => cursorSensitivity;
+        public double StartingCash => startingCash;
+        public double StartingLoan => startingLoan;
+        public int StartingFamilyMood => startingFamilyMood;
+
+        public void ApplySddDefaults()
+        {
+            safeTier = new RiskTierBalanceData(0.015d, 0.80d, 0.04d, 0.004d);
+            steadyTier = new RiskTierBalanceData(0.030d, 1.00d, 0.06d, 0.008d);
+            riskyTier = new RiskTierBalanceData(0.070d, 1.50d, 0.10d, 0.015d);
+            morningNewsBaseMin = 0.02d;
+            morningNewsBaseMax = 0.03d;
+            breakingNewsBaseMin = 0.02d;
+            breakingNewsBaseMax = 0.05d;
+            fadeProbability = 0.20d;
+            fadeReversalFactor = 0.50d;
+            gapRatioMin = 0.35d;
+            gapRatioMax = 0.55d;
+            fadeOpenGapRatio = 0.30d;
+            breakingProbStart = 0.30d;
+            breakingProbStep = 0.20d;
+            breakingProbMax = 1.00d;
+            maxBreakingNewsPerDay = 1;
+            maxBreakingNewsPerWeek = 3;
+            baseTimeScale = 61200.0d / 900.0d;
+            inGameSecondsPerTick = 68.0d;
+            familyMoodBoostOnPassTime = 5;
+            cursorSensitivity = 1.0d;
+            startingCash = 5000.00d;
+            startingLoan = 10000.00d;
+            startingFamilyMood = 75;
+        }
+
+        public MarketBalanceSettings ToCoreSettings()
+        {
+            return new MarketBalanceSettings
+            {
+                SafeTier = safeTier.ToCore(),
+                SteadyTier = steadyTier.ToCore(),
+                RiskyTier = riskyTier.ToCore(),
+                MorningNewsBaseMin = morningNewsBaseMin,
+                MorningNewsBaseMax = morningNewsBaseMax,
+                BreakingNewsBaseMin = breakingNewsBaseMin,
+                BreakingNewsBaseMax = breakingNewsBaseMax,
+                FadeProbability = fadeProbability,
+                FadeReversalFactor = fadeReversalFactor,
+                GapRatioMin = gapRatioMin,
+                GapRatioMax = gapRatioMax,
+                FadeOpenGapRatio = fadeOpenGapRatio,
+                BreakingProbStart = breakingProbStart,
+                BreakingProbStep = breakingProbStep,
+                BreakingProbMax = breakingProbMax,
+                MaxBreakingNewsPerDay = maxBreakingNewsPerDay,
+                MaxBreakingNewsPerWeek = maxBreakingNewsPerWeek,
+                BaseTimeScale = baseTimeScale,
+                InGameSecondsPerTick = inGameSecondsPerTick,
+                FamilyMoodBoostOnPassTime = familyMoodBoostOnPassTime,
+                CursorSensitivity = cursorSensitivity,
+                StartingCash = startingCash,
+                StartingLoan = startingLoan,
+                StartingFamilyMood = startingFamilyMood
+            };
+        }
+    }
+}

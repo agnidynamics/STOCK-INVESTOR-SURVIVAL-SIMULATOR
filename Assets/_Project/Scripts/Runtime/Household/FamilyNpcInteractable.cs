@@ -35,6 +35,9 @@ namespace StockSim.Runtime.Household
         };
 
         public string TargetDisplayName => displayName;
+        public string ProximityHintText => role == FamilyRole.Wife
+            ? "Press E to talk to Wife"
+            : "Press E to talk to Daughter";
         public Transform InteractionOrigin => transform;
         public float InteractionRadius => interactionRadius;
 

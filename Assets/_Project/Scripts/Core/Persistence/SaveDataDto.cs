@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+
+namespace StockSim.Core.Persistence
+{
+    public sealed class SaveDataDto
+    {
+        public int SchemaVersion { get; set; } = 1;
+
+        // Future-proof household & survival fields
+        public double AvailableCash { get; set; } = 5000.00d;
+        public double OutstandingLoan { get; set; } = 10000.00d;
+        public int MissedEmiCount { get; set; }
+        public int MissedBillCount { get; set; }
+        public FamilyMoodDto FamilyMood { get; set; } = new FamilyMoodDto();
+
+        // Deterministic PRNG state (serialized as decimal string to preserve full 64-bit precision in JSON)
+        public string RngState { get; set; } = "0";
+
+        public ClockSaveDto Clock { get; set; } = new ClockSaveDto();
+        public NewsSchedulerSaveDto News { get; set; } = new NewsSchedulerSaveDto();
+        public List<CompanySaveDto> Companies { get; set; } = new List<CompanySaveDto>();
+        public List<HoldingSaveDto> Holdings { get; set; } = new List<HoldingSaveDto>();
+    }
+
+    public sealed class FamilyMoodDto
+    {
+        public int Father { get; set; } = 75;
+        public int Wife { get; set; } = 75;
+        public int Daughter { get; set; } = 75;
+    }
+
+    public sealed class ClockSaveDto
+    {
+        public string CurrentDateIso { get; set; } = "2025-06-02";
+        public int DayNumber { get; set; } = 1;
+        public double InGameSeconds { get; set; } = 21600.0d;
+        public double SpeedMultiplier { get; set; } = 1.0d;
+        public bool IsPaused { get; set; }
+        public bool MarketOpenedToday { get; set; }
+        public bool MarketClosedToday { get; set; }
+        public double NextPricingTickSeconds { get; set; } = 36068.0d;
+        public int LastRecordedHour { get; set; } = 9;
+    }
+
+    public sealed class NewsSchedulerSaveDto
+    {
+        public List<string> MorningPoolIds { get; set; } = new List<string>();
+        public List<string> BreakingPoolIds { get; set; } = new List<string>();
+        public double CurrentBreakingNewsProbability { get; set; } = 0.30d;
+        public int BreakingNewsCountThisWeek { get; set; }
+        public string CurrentMorningNewsId { get; set; } = string.Empty;
+        public bool HasScheduledBreakingToday { get; set; }
+        public string ScheduledBreakingNewsId { get; set; } = string.Empty;
+        public double ScheduledBreakingTriggerSeconds { get; set; } = -1.0d;
+        public bool BreakingTriggeredToday { get; set; }
+        public List<string> TodayDisplayedNewsIds { get; set; } = new List<string>();
+    }
+
+    public sealed class HourlyPointSaveDto
+    {
+        public int Hour { get; set; }
+        public double Price { get; set; }
+    }
+
+    public sealed class DailyCloseSaveDto
+    {
+        public int DayNumber { get; set; }
+        public string DateIso { get; set; } = string.Empty;
+        public double ClosePrice { get; set; }
+    }
+
+    public sealed class CompanySaveDto
+    {
+        public string CompanyId { get; set; } = string.Empty;
+        public double PreviousClose { get; set; }
+        public double OpenPrice { get; set; }
+        public double CurrentPrice { get; set; }
+        public double TargetPrice { get; set; }
+        public bool AffectedByMorningNews { get; set; }
+        public bool MorningFadeOccurred { get; set; }
+        public bool HasNewsImpactToday { get; set; }
+        public double AccumulatedNewsTargetImpact { get; set; }
+        public List<HourlyPointSaveDto> TodayHourlyPoints { get; set; } = new List<HourlyPointSaveDto>();
+        public List<DailyCloseSaveDto> DailyClosingHistory { get; set; } = new List<DailyCloseSaveDto>();
+    }
+
+    public sealed class HoldingSaveDto
+    {
+        public string CompanyId { get; set; } = string.Empty;
+        public int SharesOwned { get; set; }
+        public double AveragePurchasePrice { get; set; }
+        public double RemainingCostBasis { get; set; }
+    }
+}

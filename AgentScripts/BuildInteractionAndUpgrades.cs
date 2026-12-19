@@ -34,6 +34,7 @@ public static class BuildInteractionAndUpgrades
 
         // 3. Load shared UI sprites
         var pillDark = LoadHudSprite("Pill_Dark.png");
+        var pillHover = LoadHudSprite("Pill_Hover.png");
         var pillActiveBlue = LoadHudSprite("Pill_ActiveBlue.png");
         var panelSlideUp = LoadHudSprite("Panel_SlideUp.png");
 
@@ -60,11 +61,13 @@ public static class BuildInteractionAndUpgrades
         soBridge.ApplyModifiedPropertiesWithoutUndo();
 
         // Remove old interaction/upgrade/trading UI if rebuilding
+        DestroyChildIfExists(hudCanvas.transform, "InteractionHintPill");
         DestroyChildIfExists(hudCanvas.transform, "InteractionOptionsBar");
         DestroyChildIfExists(hudCanvas.transform, "UpgradeModalPanel");
         DestroyChildIfExists(hudCanvas.transform, "TradingModeOverlay");
 
-        var optionsBar = BuildInteractionOptionsBar(hudCanvas.transform, coordinator, hudController, pillDark, pillActiveBlue, panelSlideUp);
+        BuildInteractionHintPill(hudCanvas.transform, coordinator, pillDark);
+        var optionsBar = BuildInteractionOptionsBar(hudCanvas.transform, coordinator, hudController, pillDark, pillHover, pillActiveBlue, panelSlideUp);
         var upgradePanel = BuildUpgradeModalPanel(hudCanvas.transform, coordinator, hudController, stateBridge, panelSlideUp, pillDark, pillActiveBlue);
         var (tradingOverlay, exitTradingBtn) = BuildTradingModeOverlay(hudCanvas.transform, pillDark, pillActiveBlue);
 
@@ -198,9 +201,53 @@ public static class BuildInteractionAndUpgrades
         return rig;
     }
 
+    private static InteractionHintView BuildInteractionHintPill(
+        Transform canvasTransform, PlayerInteractionCoordinator coordinator, Sprite pillDark)
+    {
+        var hintGo = CreateRect("InteractionHintPill", canvasTransform);
+        var rect = hintGo.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0f);
+        rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 118f);
+        rect.sizeDelta = new Vector2(460f, 76f);
+
+        var cg = hintGo.AddComponent<CanvasGroup>();
+        var bg = hintGo.AddComponent<UnityEngine.UI.Image>();
+        bg.sprite = pillDark;
+        bg.type = UnityEngine.UI.Image.Type.Sliced;
+        bg.raycastTarget = false;
+
+        var csf = hintGo.AddComponent<ContentSizeFitter>();
+        csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        var hlg = hintGo.AddComponent<HorizontalLayoutGroup>();
+        hlg.padding = new RectOffset(38, 38, 18, 18);
+        hlg.childAlignment = TextAnchor.MiddleCenter;
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+
+        var textGo = CreateRect("HintText", hintGo.transform);
+        var le = textGo.AddComponent<LayoutElement>();
+        le.preferredHeight = 36f;
+        var tmp = AddTmpText(textGo, "Press E to interact", 20f, FontStyles.Bold, TextAlignmentOptions.Center, HudColorPalette.TextPrimary);
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.raycastTarget = false;
+
+        var view = hintGo.AddComponent<InteractionHintView>();
+        var so = new SerializedObject(view);
+        so.FindProperty("coordinator").objectReferenceValue = coordinator;
+        so.FindProperty("canvasGroup").objectReferenceValue = cg;
+        so.FindProperty("hintText").objectReferenceValue = tmp;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        return view;
+    }
+
     private static InteractionOptionsBarView BuildInteractionOptionsBar(
         Transform canvasTransform, PlayerInteractionCoordinator coordinator, PlayerHudController hudController,
-        Sprite pillDark, Sprite pillActiveBlue, Sprite panelSprite)
+        Sprite pillDark, Sprite pillHover, Sprite pillActiveBlue, Sprite panelSprite)
     {
         var barGo = CreateRect("InteractionOptionsBar", canvasTransform);
         var rect = barGo.GetComponent<RectTransform>();
@@ -255,9 +302,9 @@ public static class BuildInteractionAndUpgrades
         so.FindProperty("canvasGroup").objectReferenceValue = cg;
         so.FindProperty("targetLabelText").objectReferenceValue = badgeText;
         so.FindProperty("buttonContainer").objectReferenceValue = btnContainerGo.transform;
-        so.FindProperty("primaryButtonSprite").objectReferenceValue = pillActiveBlue;
-        so.FindProperty("secondaryButtonSprite").objectReferenceValue = pillDark;
-        so.FindProperty("closeButtonSprite").objectReferenceValue = pillDark;
+        so.FindProperty("defaultButtonSprite").objectReferenceValue = pillDark;
+        so.FindProperty("hoverButtonSprite").objectReferenceValue = pillHover;
+        so.FindProperty("activeBlueSprite").objectReferenceValue = pillActiveBlue;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         return view;

@@ -9,7 +9,7 @@ namespace StockSim.Runtime.Household
 {
     /// <summary>
     /// Displays proximity-based contextual interaction buttons at the bottom of the screen
-    /// with a trailing Close button that re-enables the FPS controller.
+    /// with uniform default states, hover enlargement, blue active click state, and a trailing Close button.
     /// </summary>
     public sealed class InteractionOptionsBarView : MonoBehaviour
     {
@@ -20,12 +20,13 @@ namespace StockSim.Runtime.Household
         [SerializeField] private TMP_Text targetLabelText;
         [SerializeField] private Transform buttonContainer;
 
-        [Header("Button Styling")]
-        [SerializeField] private Sprite primaryButtonSprite;
-        [SerializeField] private Sprite secondaryButtonSprite;
-        [SerializeField] private Sprite closeButtonSprite;
+        [Header("Button Sprites")]
+        [SerializeField] private Sprite defaultButtonSprite;
+        [SerializeField] private Sprite hoverButtonSprite;
+        [SerializeField] private Sprite activeBlueSprite;
 
         private readonly List<GameObject> _spawnedButtons = new List<GameObject>();
+        private readonly List<InteractionButtonAnimator> _buttonAnimators = new List<InteractionButtonAnimator>();
 
         private void Awake()
         {
@@ -68,21 +69,22 @@ namespace StockSim.Runtime.Household
                 for (int i = 0; i < options.Count; i++)
                 {
                     InteractionOption opt = options[i];
-                    Sprite sprite = opt.IsPrimary ? primaryButtonSprite : secondaryButtonSprite;
-                    CreateActionButton(opt.Label, sprite, () =>
+                    CreateActionButton(opt.Label, null, anim =>
                     {
+                        SelectButtonVisual(anim);
                         hudController?.PlayButtonClick();
                         coordinator?.SelectOption(opt.OptionId);
                     });
                 }
             }
 
-            // Trailing Close button to hide options and reactivate FPS controller
-            CreateActionButton("Close", closeButtonSprite != null ? closeButtonSprite : secondaryButtonSprite, () =>
+            // Trailing Close button with the exact same default state, hover scale, and click blue state
+            CreateActionButton("Close", new Color32(235, 110, 110, 255), anim =>
             {
+                SelectButtonVisual(anim);
                 hudController?.PlayButtonClick();
                 coordinator?.DismissCurrentOptions();
-            }, new Color32(235, 110, 110, 255));
+            });
 
             ShowImmediate();
         }
@@ -93,7 +95,21 @@ namespace StockSim.Runtime.Household
             ClearButtons();
         }
 
-        private void CreateActionButton(string label, Sprite bgSprite, UnityEngine.Events.UnityAction onClick, Color? textTint = null)
+        private void SelectButtonVisual(InteractionButtonAnimator selected)
+        {
+            for (int i = 0; i < _buttonAnimators.Count; i++)
+            {
+                if (_buttonAnimators[i] != null)
+                {
+                    _buttonAnimators[i].SetSelected(_buttonAnimators[i] == selected);
+                }
+            }
+        }
+
+        private void CreateActionButton(
+            string label,
+            Color? textTint,
+            System.Action<InteractionButtonAnimator> onClicked)
         {
             if (buttonContainer == null)
             {
@@ -109,20 +125,17 @@ namespace StockSim.Runtime.Household
             le.preferredWidth = Mathf.Max(160f, label.Length * 14f + 84f);
 
             var img = btnGo.AddComponent<UnityEngine.UI.Image>();
-            img.sprite = bgSprite;
+            img.sprite = defaultButtonSprite;
             img.type = UnityEngine.UI.Image.Type.Sliced;
             img.raycastTarget = true;
 
             var btn = btnGo.AddComponent<UnityEngine.UI.Button>();
             btn.targetGraphic = img;
-            btn.transition = Selectable.Transition.ColorTint;
-            var colors = btn.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.16f, 1.16f, 1.16f, 1f);
-            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
-            colors.fadeDuration = 0.1f;
-            btn.colors = colors;
-            btn.onClick.AddListener(onClick);
+            btn.transition = Selectable.Transition.None;
+
+            var animator = btnGo.AddComponent<InteractionButtonAnimator>();
+            animator.Configure(img, defaultButtonSprite, hoverButtonSprite, activeBlueSprite);
+            btn.onClick.AddListener(() => onClicked?.Invoke(animator));
 
             var textGo = new GameObject("Label", typeof(RectTransform));
             textGo.transform.SetParent(btnGo.transform, false);
@@ -145,6 +158,7 @@ namespace StockSim.Runtime.Household
             tmp.raycastTarget = false;
 
             _spawnedButtons.Add(btnGo);
+            _buttonAnimators.Add(animator);
         }
 
         private void ClearButtons()
@@ -157,6 +171,7 @@ namespace StockSim.Runtime.Household
                 }
             }
             _spawnedButtons.Clear();
+            _buttonAnimators.Clear();
         }
 
         private void ShowImmediate()

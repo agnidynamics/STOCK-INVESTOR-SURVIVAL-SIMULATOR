@@ -6,8 +6,8 @@ using UnityEngine.InputSystem;
 namespace StockSim.Runtime.Player
 {
     /// <summary>
-    /// Detects nearby interactables, displays bottom contextual option buttons with a Close button,
-    /// and coordinates transitions between Explore Mode, Trading Mode, and Upgrade UI.
+    /// Detects nearby interactables, shows a non-intrusive "Press E" proximity hint while walking,
+    /// opens the bottom option buttons on E press, and coordinates Explore / Trading / Modal transitions.
     /// </summary>
     public sealed class PlayerInteractionCoordinator : MonoBehaviour
     {
@@ -17,20 +17,23 @@ namespace StockSim.Runtime.Player
         [SerializeField] private GameObject tradingModeOverlay;
         [SerializeField] private UnityEngine.UI.Button exitTradingButton;
         [SerializeField] private float scanInterval = 0.08f;
-        [SerializeField] private float exitHysteresis = 0.45f;
 
         private readonly List<IProximityInteractable> _registered = new List<IProximityInteractable>();
+        private IProximityInteractable _nearbyInteractable;
         private IProximityInteractable _activeInteractable;
-        private IProximityInteractable _dismissedInteractable;
         private float _nextScanTime;
         private bool _inTradingMode;
         private bool _inModalPanel;
 
+        public event Action<string> OnHintShown;
+        public event Action OnHintHidden;
         public event Action<IProximityInteractable, IReadOnlyList<InteractionOption>> OnOptionsShown;
         public event Action OnOptionsHidden;
         public event Action<bool> OnTradingModeChanged;
 
         public bool IsInTradingMode => _inTradingMode;
+        public bool IsInteractionMenuOpen => _activeInteractable != null;
+        public IProximityInteractable NearbyInteractable => _nearbyInteractable;
         public PlayerFpsController FpsController => fpsController;
         public MonoBehaviour UpgradePanelBehaviour => upgradePanelBehaviour;
 
@@ -80,27 +83,24 @@ namespace StockSim.Runtime.Player
                 return;
             }
 
-            if (_activeInteractable != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (_activeInteractable != null)
             {
-                DismissCurrentOptions();
-                return;
-            }
-
-            // Allow [E] to re-open options if player previously closed while standing near target
-            if (_activeInteractable == null && _dismissedInteractable != null &&
-                Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-            {
-                float dist = Vector3.Distance(transform.position, _dismissedInteractable.InteractionOrigin.position);
-                if (dist <= _dismissedInteractable.InteractionRadius)
+                if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 {
-                    _dismissedInteractable = null;
+                    DismissCurrentOptions();
                 }
+                return;
             }
 
             if (Time.unscaledTime >= _nextScanTime)
             {
                 _nextScanTime = Time.unscaledTime + scanInterval;
                 EvaluateProximity();
+            }
+
+            if (_nearbyInteractable != null && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+            {
+                OpenActiveInteraction();
             }
         }
 
@@ -125,6 +125,24 @@ namespace StockSim.Runtime.Player
             }
         }
 
+        public void OpenActiveInteraction()
+        {
+            if (_nearbyInteractable == null || _inTradingMode || _inModalPanel)
+            {
+                return;
+            }
+
+            _activeInteractable = _nearbyInteractable;
+            OnHintHidden?.Invoke();
+
+            if (fpsController != null)
+            {
+                fpsController.SetExploreActive(false);
+            }
+
+            OnOptionsShown?.Invoke(_activeInteractable, _activeInteractable.GetInteractionOptions());
+        }
+
         public void SelectOption(string optionId)
         {
             if (_activeInteractable == null)
@@ -137,17 +155,17 @@ namespace StockSim.Runtime.Player
 
         public void DismissCurrentOptions()
         {
-            if (_activeInteractable != null)
-            {
-                _dismissedInteractable = _activeInteractable;
-                _activeInteractable = null;
-            }
-
+            _activeInteractable = null;
             OnOptionsHidden?.Invoke();
 
             if (!_inTradingMode && !_inModalPanel && fpsController != null)
             {
                 fpsController.SetExploreActive(true);
+            }
+
+            if (!_inTradingMode && !_inModalPanel && _nearbyInteractable != null)
+            {
+                OnHintShown?.Invoke(_nearbyInteractable.ProximityHintText);
             }
         }
 
@@ -160,8 +178,8 @@ namespace StockSim.Runtime.Player
             }
 
             _inTradingMode = true;
-            _dismissedInteractable = _activeInteractable;
             _activeInteractable = null;
+            OnHintHidden?.Invoke();
             OnOptionsHidden?.Invoke();
 
             if (fpsController != null)
@@ -200,14 +218,19 @@ namespace StockSim.Runtime.Player
                 fpsController.SetExploreActive(true);
             }
 
+            if (_nearbyInteractable != null)
+            {
+                OnHintShown?.Invoke(_nearbyInteractable.ProximityHintText);
+            }
+
             OnTradingModeChanged?.Invoke(false);
         }
 
         public void NotifyModalOpened()
         {
             _inModalPanel = true;
-            _dismissedInteractable = _activeInteractable;
             _activeInteractable = null;
+            OnHintHidden?.Invoke();
             OnOptionsHidden?.Invoke();
 
             if (fpsController != null)
@@ -228,21 +251,16 @@ namespace StockSim.Runtime.Player
             {
                 fpsController.SetExploreActive(true);
             }
+
+            if (!_inTradingMode && _nearbyInteractable != null)
+            {
+                OnHintShown?.Invoke(_nearbyInteractable.ProximityHintText);
+            }
         }
 
         private void EvaluateProximity()
         {
             Vector3 playerPos = transform.position;
-
-            if (_dismissedInteractable != null)
-            {
-                float dismissedDist = Vector3.Distance(playerPos, _dismissedInteractable.InteractionOrigin.position);
-                if (dismissedDist > _dismissedInteractable.InteractionRadius + exitHysteresis)
-                {
-                    _dismissedInteractable = null;
-                }
-            }
-
             IProximityInteractable closest = null;
             float closestDist = float.MaxValue;
 
@@ -262,34 +280,20 @@ namespace StockSim.Runtime.Player
                 }
             }
 
-            if (closest == _dismissedInteractable)
-            {
-                closest = null;
-            }
-
-            if (closest == _activeInteractable)
+            if (closest == _nearbyInteractable)
             {
                 return;
             }
 
-            _activeInteractable = closest;
+            _nearbyInteractable = closest;
 
-            if (_activeInteractable != null)
+            if (_nearbyInteractable != null)
             {
-                var options = _activeInteractable.GetInteractionOptions();
-                if (fpsController != null)
-                {
-                    fpsController.SetExploreActive(false);
-                }
-                OnOptionsShown?.Invoke(_activeInteractable, options);
+                OnHintShown?.Invoke(_nearbyInteractable.ProximityHintText);
             }
             else
             {
-                OnOptionsHidden?.Invoke();
-                if (fpsController != null)
-                {
-                    fpsController.SetExploreActive(true);
-                }
+                OnHintHidden?.Invoke();
             }
         }
     }

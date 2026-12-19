@@ -93,5 +93,26 @@ namespace StockSim.Data
             companies = entries ?? new List<CompanyEntry>();
             _lookupById = null;
         }
+
+        public List<CompanyDefinition> ToCoreDefinitions()
+        {
+            var result = new List<CompanyDefinition>(companies.Count);
+            for (int i = 0; i < companies.Count; i++)
+            {
+                CompanyEntry e = companies[i];
+                if (e == null) continue;
+                result.Add(new CompanyDefinition(
+                    e.CompanyId,
+                    e.CompanyName,
+                    e.Ticker,
+                    e.Sector,
+                    e.MarketCapitalizationUsd,
+                    e.InitialSharePrice,
+                    e.RiskTier,
+                    e.MonthlyDividendPerShare,
+                    e.BusinessDescription));
+            }
+            return result;
+        }
     }
 }

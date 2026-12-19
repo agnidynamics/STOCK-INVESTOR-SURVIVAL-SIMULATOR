@@ -20,6 +20,7 @@ namespace StockSim.Runtime.Player
     public interface IProximityInteractable
     {
         string TargetDisplayName { get; }
+        string ProximityHintText { get; }
         Transform InteractionOrigin { get; }
         float InteractionRadius { get; }
         IReadOnlyList<InteractionOption> GetInteractionOptions();

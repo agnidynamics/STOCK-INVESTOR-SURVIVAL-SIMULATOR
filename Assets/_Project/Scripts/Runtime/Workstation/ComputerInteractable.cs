@@ -19,6 +19,7 @@ namespace StockSim.Runtime.Workstation
         };
 
         public string TargetDisplayName => displayName;
+        public string ProximityHintText => "Press E to interact with Computer";
         public Transform InteractionOrigin => transform;
         public float InteractionRadius => interactionRadius;
 

@@ -23,6 +23,7 @@ namespace StockSim.Runtime.Household
         public UpgradeTierEntry NextTier => CanUpgrade ? catalog.Tiers[currentTierIndex + 1] : null;
 
         public string TargetDisplayName => catalog != null ? catalog.ItemDisplayName : gameObject.name;
+        public string ProximityHintText => $"Press E to interact with {TargetDisplayName}";
         public Transform InteractionOrigin => transform;
         public float InteractionRadius => interactionRadius;
 

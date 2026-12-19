@@ -23,6 +23,26 @@ public static class TestInteractionFlows
         return $"OK: Moved near {targetName} (dist={Vector3.Distance(rig.transform.position, tp):F2})";
     }
 
+    public static string OpenOnE()
+    {
+        var coord = Object.FindAnyObjectByType<PlayerInteractionCoordinator>();
+        if (coord == null) return "ERROR: no coordinator";
+        coord.OpenActiveInteraction();
+        return $"OK: menuOpen={coord.IsInteractionMenuOpen}, exploreActive={coord.FpsController.IsExploreActive}";
+    }
+
+    public static string TestHoverAndClick(string buttonObjectName)
+    {
+        var btnGo = GameObject.Find(buttonObjectName);
+        if (btnGo == null) return "ERROR: button not found: " + buttonObjectName;
+
+        var anim = btnGo.GetComponent<InteractionButtonAnimator>();
+        var btn = btnGo.GetComponent<UnityEngine.UI.Button>();
+        if (anim != null) anim.OnPointerEnter(null);
+        if (btn != null) btn.onClick.Invoke();
+        return $"OK: hovered & clicked {buttonObjectName}, targetScale={btnGo.transform.localScale}";
+    }
+
     public static string TriggerOption(string optionId)
     {
         var coord = Object.FindAnyObjectByType<PlayerInteractionCoordinator>();
