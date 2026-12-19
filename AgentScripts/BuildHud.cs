@@ -530,7 +530,7 @@ public static class BuildHud
         rect.anchorMin = new Vector2(0.5f, 0f);
         rect.anchorMax = new Vector2(0.5f, 0f);
         rect.pivot = new Vector2(0.5f, 0f);
-        rect.anchoredPosition = new Vector2(0f, 166f);
+        rect.anchoredPosition = new Vector2(0f, 90f);
         rect.sizeDelta = new Vector2(390f, 260f);
 
         panelGo.AddComponent<CanvasGroup>();

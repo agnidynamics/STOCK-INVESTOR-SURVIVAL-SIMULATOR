@@ -3054,7 +3054,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 107.095215, y: 166}
+  m_AnchoredPosition: {x: 107.1, y: 90}
   m_SizeDelta: {x: 390, y: 260}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!225 &4954562931852914597
@@ -3065,9 +3065,9 @@ CanvasGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4652973257147639327}
   m_Enabled: 1
-  m_Alpha: 1
-  m_Interactable: 1
-  m_BlocksRaycasts: 1
+  m_Alpha: 0
+  m_Interactable: 0
+  m_BlocksRaycasts: 0
   m_IgnoreParentGroups: 0
 --- !u!222 &6434593298149725230
 CanvasRenderer:

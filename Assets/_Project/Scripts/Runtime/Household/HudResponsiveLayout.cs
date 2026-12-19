@@ -56,7 +56,10 @@ namespace SISS.UI.HUD
 
         private void LateUpdate()
         {
-            AlignMoodPopup();
+            if (Application.isPlaying)
+            {
+                AlignMoodPopup();
+            }
         }
 
         private void CacheComponents()
@@ -91,22 +94,31 @@ namespace SISS.UI.HUD
                 _layoutGroup.spacing = targetWidth < narrowThresholdWidth ? narrowSpacing : baseSpacing;
             }
 
-            AlignMoodPopup();
+            if (Application.isPlaying)
+            {
+                AlignMoodPopup();
+            }
         }
 
         private void AlignMoodPopup()
         {
-            if (moodAnchorTarget == null || moodPopupRect == null || _rectTransform == null)
+            if (moodAnchorTarget == null || moodPopupRect == null || _rectTransform == null || _parentRect == null)
+            {
+                return;
+            }
+
+            if (_parentRect.rect.width <= 0f || moodAnchorTarget.rect.width <= 0f)
             {
                 return;
             }
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(_rectTransform);
-            Vector3 worldPos = moodPopupRect.position;
-            if (!Mathf.Approximately(worldPos.x, moodAnchorTarget.position.x))
+            Vector3 localPos = _parentRect.InverseTransformPoint(moodAnchorTarget.position);
+            Vector2 anchored = moodPopupRect.anchoredPosition;
+            if (!Mathf.Approximately(anchored.x, localPos.x))
             {
-                worldPos.x = moodAnchorTarget.position.x;
-                moodPopupRect.position = worldPos;
+                anchored.x = localPos.x;
+                moodPopupRect.anchoredPosition = anchored;
             }
         }
     }

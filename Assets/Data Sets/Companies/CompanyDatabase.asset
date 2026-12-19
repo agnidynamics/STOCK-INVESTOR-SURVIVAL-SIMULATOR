@@ -1,0 +1,465 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56f5ef9529a66c340b2d5778345a302c, type: 3}
+  m_Name: CompanyDatabase
+  m_EditorClassIdentifier: StockSim.Data::StockSim.Data.CompanyDatabase
+  companies:
+  - companyId: TECH_001
+    companyName: Aetheris Systems Inc.
+    ticker: AETH
+    sector: 0
+    marketCapitalizationUsd: 2850000000000
+    initialSharePrice: 284.5
+    riskTier: 0
+    monthlyDividendPerShare: 1.42
+    businessDescription: Develops enterprise operating software, cloud infrastructure platforms, and productivity suites used by global corporations.
+  - companyId: TECH_002
+    companyName: Vanguard Silicon Corp.
+    ticker: VSIL
+    sector: 0
+    marketCapitalizationUsd: 1420000000000
+    initialSharePrice: 142.8
+    riskTier: 0
+    monthlyDividendPerShare: 0.71
+    businessDescription: Designs high-efficiency server processors, AI accelerators, and networking chips for hyperscale data centers.
+  - companyId: TECH_003
+    companyName: Cloudspire Software Group
+    ticker: CLSP
+    sector: 0
+    marketCapitalizationUsd: 38400000000
+    initialSharePrice: 118.4
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Provides subscription cybersecurity telemetry, identity management, and automated threat response tools.
+  - companyId: TECH_004
+    companyName: Beacon Robotics & Vision
+    ticker: BCNR
+    sector: 0
+    marketCapitalizationUsd: 6700000000
+    initialSharePrice: 64.25
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Manufactures industrial machine-vision sensors and warehouse automation control software.
+  - companyId: TECH_005
+    companyName: Quantum Lattice Labs
+    ticker: QLLB
+    sector: 0
+    marketCapitalizationUsd: 420000000
+    initialSharePrice: 18.6
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Early-stage photonic quantum computing startup developing specialized cryptographic co-processors.
+  - companyId: HEALTH_001
+    companyName: Meridian BioPharma Corp.
+    ticker: MBPH
+    sector: 1
+    marketCapitalizationUsd: 510000000000
+    initialSharePrice: 224.6
+    riskTier: 0
+    monthlyDividendPerShare: 1.24
+    businessDescription: Diversified pharmaceutical and medical device manufacturer producing cardiovascular drugs and surgical instruments.
+  - companyId: HEALTH_002
+    companyName: Heartland Care Network
+    ticker: HCAN
+    sector: 1
+    marketCapitalizationUsd: 195000000000
+    initialSharePrice: 312.4
+    riskTier: 0
+    monthlyDividendPerShare: 1.56
+    businessDescription: Operates managed healthcare plans, outpatient diagnostic clinics, and nationwide pharmacy benefit programs.
+  - companyId: HEALTH_003
+    companyName: Veritas Diagnostics Inc.
+    ticker: VRDX
+    sector: 1
+    marketCapitalizationUsd: 28500000000
+    initialSharePrice: 134.9
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Develops automated blood-chemistry analyzers and rapid point-of-care hospital testing cartridges.
+  - companyId: HEALTH_004
+    companyName: Clearview Orthopedics
+    ticker: CLVO
+    sector: 1
+    marketCapitalizationUsd: 5400000000
+    initialSharePrice: 78.2
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Produces titanium joint implants, spinal fixation hardware, and robotic surgical alignment tools.
+  - companyId: HEALTH_005
+    companyName: HelixGene Therapeutics
+    ticker: HLXG
+    sector: 1
+    marketCapitalizationUsd: 680000000
+    initialSharePrice: 14.75
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Clinical-stage gene-editing biotech advancing targeted RNA therapies through Phase II oncology trials.
+  - companyId: FIN_001
+    companyName: Liberty National Bancorp
+    ticker: LNBC
+    sector: 2
+    marketCapitalizationUsd: 640000000000
+    initialSharePrice: 218.5
+    riskTier: 0
+    monthlyDividendPerShare: 1.2
+    businessDescription: Major commercial and retail banking institution offering consumer checking, treasury services, and corporate lending.
+  - companyId: FIN_002
+    companyName: Keystone Assurance Holdings
+    ticker: KSAH
+    sector: 2
+    marketCapitalizationUsd: 148000000000
+    initialSharePrice: 164.2
+    riskTier: 0
+    monthlyDividendPerShare: 0.9
+    businessDescription: Underwrites property, casualty, and commercial liability insurance backed by a conservative fixed-income portfolio.
+  - companyId: FIN_003
+    companyName: Summit Clearing & Trust
+    ticker: SMCT
+    sector: 2
+    marketCapitalizationUsd: 24200000000
+    initialSharePrice: 92.8
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Provides institutional asset custody, retirement plan administration, and index fund settlement infrastructure.
+  - companyId: FIN_004
+    companyName: Great Plains Bank
+    ticker: GPBK
+    sector: 2
+    marketCapitalizationUsd: 4800000000
+    initialSharePrice: 46.3
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Regional commercial bank focused on small-business lines of credit, agricultural loans, and residential mortgages.
+  - companyId: FIN_005
+    companyName: PulsePay Digital Credit
+    ticker: PPDC
+    sector: 2
+    marketCapitalizationUsd: 910000000
+    initialSharePrice: 23.4
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: High-growth consumer installment lender and merchant payments processor sensitive to credit-default cycles.
+  - companyId: ENG_001
+    companyName: Continental PetroCorp
+    ticker: CPTC
+    sector: 3
+    marketCapitalizationUsd: 495000000000
+    initialSharePrice: 148.9
+    riskTier: 0
+    monthlyDividendPerShare: 0.89
+    businessDescription: Integrated oil and natural gas producer operating upstream fields, coastal refineries, and chemical plants.
+  - companyId: ENG_002
+    companyName: GridLine Power & Gas
+    ticker: GLPW
+    sector: 3
+    marketCapitalizationUsd: 112000000000
+    initialSharePrice: 84.4
+    riskTier: 0
+    monthlyDividendPerShare: 0.52
+    businessDescription: Regulated electric transmission and natural gas utility serving residential and industrial customers across twelve states.
+  - companyId: ENG_003
+    companyName: GulfStream LNG Partners
+    ticker: GSLN
+    sector: 3
+    marketCapitalizationUsd: 31600000000
+    initialSharePrice: 126.5
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Operates liquefied natural gas export terminals and high-pressure interstate pipeline networks.
+  - companyId: ENG_004
+    companyName: Suncrest Utility Solar
+    ticker: SCUS
+    sector: 3
+    marketCapitalizationUsd: 7200000000
+    initialSharePrice: 54.8
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Builds and manages utility-scale solar farms and grid-stabilizing lithium battery storage stations.
+  - companyId: ENG_005
+    companyName: Frontier Shale & Geothermal
+    ticker: FSHG
+    sector: 3
+    marketCapitalizationUsd: 540000000
+    initialSharePrice: 11.95
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Independent deep-basin exploration and geothermal drilling firm with leveraged capital expansion projects.
+  - companyId: AUTO_001
+    companyName: Great Lakes Motors Corp.
+    ticker: GLMC
+    sector: 4
+    marketCapitalizationUsd: 58500000000
+    initialSharePrice: 52.4
+    riskTier: 0
+    monthlyDividendPerShare: 0.28
+    businessDescription: Legacy American manufacturer of pickup trucks, family SUVs, and commercial fleet vans with nationwide dealer financing.
+  - companyId: AUTO_002
+    companyName: Ironclad Drivetrain Systems
+    ticker: IDTS
+    sector: 4
+    marketCapitalizationUsd: 22400000000
+    initialSharePrice: 88.6
+    riskTier: 0
+    monthlyDividendPerShare: 0.44
+    businessDescription: Tier-1 automotive supplier manufacturing transmissions, braking assemblies, and thermal management components.
+  - companyId: AUTO_003
+    companyName: Apex Electric Mobility
+    ticker: APEM
+    sector: 4
+    marketCapitalizationUsd: 410000000000
+    initialSharePrice: 268
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Designs mass-market battery-electric sedans, autonomous driver-assistance software, and fast-charging networks.
+  - companyId: AUTO_004
+    companyName: Precision Tire & Chassis
+    ticker: PTCH
+    sector: 4
+    marketCapitalizationUsd: 4099999999.9999995
+    initialSharePrice: 39.75
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Supplies all-season passenger tires, suspension struts, and aftermarket replacement parts across North America.
+  - companyId: AUTO_005
+    companyName: VoltDrive Commercial EV
+    ticker: VDEV
+    sector: 4
+    marketCapitalizationUsd: 290000000
+    initialSharePrice: 9.4
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Pre-scale electric delivery-van maker ramping first-generation factory assembly lines.
+  - companyId: DEF_001
+    companyName: Bastion Aerospace & Defense
+    ticker: BSTD
+    sector: 5
+    marketCapitalizationUsd: 138000000000
+    initialSharePrice: 446.2
+    riskTier: 0
+    monthlyDividendPerShare: 2.45
+    businessDescription: Prime defense contractor building tactical fighter airframes, missile interceptors, and satellite launch systems.
+  - companyId: DEF_002
+    companyName: Aegis Naval Shipyards
+    ticker: AGNS
+    sector: 5
+    marketCapitalizationUsd: 44200000000
+    initialSharePrice: 214.8
+    riskTier: 0
+    monthlyDividendPerShare: 1.18
+    businessDescription: Constructs nuclear-powered naval vessels, radar destroyer hulls, and long-term fleet overhaul infrastructure.
+  - companyId: DEF_003
+    companyName: Falcon Avionics & Radar
+    ticker: FLAV
+    sector: 5
+    marketCapitalizationUsd: 19600000000
+    initialSharePrice: 149.5
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Designs encrypted battlefield communications, phased-array radar arrays, and electronic warfare pods.
+  - companyId: DEF_004
+    companyName: ShieldArmor Tactical Corp.
+    ticker: SATC
+    sector: 5
+    marketCapitalizationUsd: 3800000000
+    initialSharePrice: 61.1
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Manufactures armored personnel vehicle plating, night-vision optics, and ballistic protection gear.
+  - companyId: DEF_005
+    companyName: SkyStrike Autonomous Drones
+    ticker: SKYD
+    sector: 5
+    marketCapitalizationUsd: 760000000
+    initialSharePrice: 27.8
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Defense-tech specialist competing for next-generation loitering munitions and autonomous reconnaissance contracts.
+  - companyId: CONS_001
+    companyName: Hearthstone Household Co.
+    ticker: HSHC
+    sector: 6
+    marketCapitalizationUsd: 365000000000
+    initialSharePrice: 168.4
+    riskTier: 0
+    monthlyDividendPerShare: 0.92
+    businessDescription: Produces everyday household cleaning products, paper goods, personal care staples, and baby essentials.
+  - companyId: CONS_002
+    companyName: Prairie Valley Foods Inc.
+    ticker: PVFD
+    sector: 6
+    marketCapitalizationUsd: 124000000000
+    initialSharePrice: 76.2
+    riskTier: 0
+    monthlyDividendPerShare: 0.44
+    businessDescription: Packages pantry staples, breakfast cereals, bottled beverages, and frozen family meals distributed to grocers.
+  - companyId: CONS_003
+    companyName: NorthStar Home & Hardware
+    ticker: NSHW
+    sector: 6
+    marketCapitalizationUsd: 34800000000
+    initialSharePrice: 132.5
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Designs and markets cordless power tools, kitchen appliances, and residential home-improvement merchandise.
+  - companyId: CONS_004
+    companyName: Cascade Active Apparel
+    ticker: CSAA
+    sector: 6
+    marketCapitalizationUsd: 8900000000
+    initialSharePrice: 58.9
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Direct-to-consumer and retail athletic footwear, outerwear, and everyday casual clothing brand.
+  - companyId: CONS_005
+    companyName: Lumina Craft Beverages
+    ticker: LMCB
+    sector: 6
+    marketCapitalizationUsd: 260000000
+    initialSharePrice: 12.3
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Emerging functional sparkling beverage brand expanding aggressively into national supermarket chains.
+  - companyId: CHEM_001
+    companyName: Atlas Industrial Gases
+    ticker: ATIG
+    sector: 7
+    marketCapitalizationUsd: 218000000000
+    initialSharePrice: 432
+    riskTier: 0
+    monthlyDividendPerShare: 2.16
+    businessDescription: Supplies high-purity oxygen, nitrogen, and hydrogen via long-term contracts to hospitals, fabs, and steel mills.
+  - companyId: CHEM_002
+    companyName: Monarch Coatings & Resins
+    ticker: MCCR
+    sector: 7
+    marketCapitalizationUsd: 46500000000
+    initialSharePrice: 114.6
+    riskTier: 0
+    monthlyDividendPerShare: 0.62
+    businessDescription: Manufactures architectural paints, automotive clearcoats, and marine corrosion-resistant coatings.
+  - companyId: CHEM_003
+    companyName: HarvestLine AgroChem Corp.
+    ticker: HLAC
+    sector: 7
+    marketCapitalizationUsd: 16399999999.999998
+    initialSharePrice: 72.3
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Produces nitrogen fertilizers, crop protection formulas, and soil micronutrients for commercial farming.
+  - companyId: CHEM_004
+    companyName: PolymerTech Materials
+    ticker: PLMT
+    sector: 7
+    marketCapitalizationUsd: 4900000000
+    initialSharePrice: 48.15
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Engineers lightweight medical-grade plastics, packaging films, and thermal insulation foams.
+  - companyId: CHEM_005
+    companyName: PureLithium Refining Inc.
+    ticker: PLRF
+    sector: 7
+    marketCapitalizationUsd: 610000000
+    initialSharePrice: 19.85
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Specialty chemical processor building domestic battery-grade lithium hydroxide conversion facilities.
+  - companyId: REAL_001
+    companyName: Crossroads Logistics REIT
+    ticker: CRLR
+    sector: 8
+    marketCapitalizationUsd: 118000000000
+    initialSharePrice: 124.5
+    riskTier: 0
+    monthlyDividendPerShare: 0.74
+    businessDescription: Owns and leases modern e-commerce fulfillment warehouses and last-mile distribution hubs near major ports.
+  - companyId: REAL_002
+    companyName: Sunbelt Residential Trust
+    ticker: SBRT
+    sector: 8
+    marketCapitalizationUsd: 42800000000
+    initialSharePrice: 186
+    riskTier: 0
+    monthlyDividendPerShare: 1.08
+    businessDescription: Manages a diversified portfolio of suburban garden-style apartment communities across growing US metro regions.
+  - companyId: REAL_003
+    companyName: VaultSpace Data REIT
+    ticker: VSDR
+    sector: 8
+    marketCapitalizationUsd: 29400000000
+    initialSharePrice: 154.2
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Develops and leases high-power colocation server facilities to cloud providers and enterprise networks.
+  - companyId: REAL_004
+    companyName: Cornerstone Retail Properties
+    ticker: CSRP
+    sector: 8
+    marketCapitalizationUsd: 7600000000
+    initialSharePrice: 36.4
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Operates grocery-anchored neighborhood shopping plazas and essential-services strip centers.
+  - companyId: REAL_005
+    companyName: MetroCore Urban Towers
+    ticker: MCUT
+    sector: 8
+    marketCapitalizationUsd: 840000000
+    initialSharePrice: 16.2
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: High-leverage downtown office and mixed-use skyscraper owner navigating refinancing and occupancy shifts.
+  - companyId: TELE_001
+    companyName: United Wireless Corp.
+    ticker: UWC
+    sector: 9
+    marketCapitalizationUsd: 172000000000
+    initialSharePrice: 42.6
+    riskTier: 0
+    monthlyDividendPerShare: 0.28
+    businessDescription: Nationwide 5G wireless carrier and fiber-to-the-home broadband provider serving tens of millions of subscribers.
+  - companyId: TELE_002
+    companyName: Horizon Fiber & Towers
+    ticker: HFBT
+    sector: 9
+    marketCapitalizationUsd: 86400000000
+    initialSharePrice: 194.8
+    riskTier: 0
+    monthlyDividendPerShare: 1.12
+    businessDescription: Owns and leases multi-tenant cellular communications towers and long-haul metro fiber conduits.
+  - companyId: TELE_003
+    companyName: Pacifica Broadband Inc.
+    ticker: PCBB
+    sector: 9
+    marketCapitalizationUsd: 18200000000
+    initialSharePrice: 68.4
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Regional cable internet and business VoIP provider upgrading coaxial neighborhoods to symmetrical fiber.
+  - companyId: TELE_004
+    companyName: ClearWave Spectrum Holdings
+    ticker: CWSH
+    sector: 9
+    marketCapitalizationUsd: 3400000000
+    initialSharePrice: 31.9
+    riskTier: 1
+    monthlyDividendPerShare: 0
+    businessDescription: Wholesale wireless spectrum lessor and rural microwave backhaul operator.
+  - companyId: TELE_005
+    companyName: OrbitalLink SatCom Ltd.
+    ticker: OLSC
+    sector: 9
+    marketCapitalizationUsd: 490000000
+    initialSharePrice: 15.4
+    riskTier: 2
+    monthlyDividendPerShare: 0
+    businessDescription: Low-earth-orbit satellite broadband constellation operator funding frequent orbital launches.
