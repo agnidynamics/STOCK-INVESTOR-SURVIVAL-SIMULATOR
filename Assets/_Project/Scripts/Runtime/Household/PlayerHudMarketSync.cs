@@ -66,6 +66,11 @@ namespace StockSim.Runtime.Household
                 {
                     preview.enabled = false;
                 }
+                HouseholdStateBridge legacyBridge = hudController.GetComponent<HouseholdStateBridge>();
+                if (legacyBridge != null)
+                {
+                    legacyBridge.enabled = false;
+                }
                 hudController.HideSubtitle();
             }
         }

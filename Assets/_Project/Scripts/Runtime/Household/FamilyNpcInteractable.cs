@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using StockSim.Core.Household;
 using StockSim.Runtime.Player;
+using StockSim.Runtime.Session;
 using UnityEngine;
 
 namespace StockSim.Runtime.Household
@@ -11,29 +13,24 @@ namespace StockSim.Runtime.Household
     }
 
     /// <summary>
-    /// Placeholder interactable for Wife and Daughter NPCs (GDD 11.4).
+    /// Interactable anchor for Wife and Daughter NPCs (Phase 3A-2).
+    /// Sits cleanly on the swappable NPC root so art meshes can be dropped into VisualMesh without rewiring scripts.
     /// </summary>
-    public sealed class FamilyNpcInteractable : MonoBehaviour, IProximityInteractable
+    public sealed class FamilyNpcInteractable : MonoBehaviour, IDirectProximityInteractable
     {
         [SerializeField] private FamilyRole role = FamilyRole.Daughter;
         [SerializeField] private string displayName = "Daughter";
-        [SerializeField] private float interactionRadius = 2.3f;
+        [SerializeField] private float interactionRadius = 2.4f;
+        [SerializeField] private HouseholdUiCoordinator uiCoordinator;
+        [SerializeField] private MarketSessionController sessionController;
         [SerializeField] private HouseholdStateBridge householdState;
 
-        private readonly InteractionOption[] _daughterOptions =
+        private readonly InteractionOption[] _fallbackOptions =
         {
-            new InteractionOption("play", "Play", isPrimary: true),
-            new InteractionOption("hug", "Hug"),
-            new InteractionOption("buy_toy", "Buy Toy ($25)")
+            new InteractionOption("talk", "Talk", isPrimary: true)
         };
 
-        private readonly InteractionOption[] _wifeOptions =
-        {
-            new InteractionOption("talk", "Talk", isPrimary: true),
-            new InteractionOption("hug", "Hug"),
-            new InteractionOption("give_gift", "Give Gift ($40)")
-        };
-
+        public FamilyRole Role => role;
         public string TargetDisplayName => displayName;
         public string ProximityHintText => role == FamilyRole.Wife
             ? "Press E to talk to Wife"
@@ -41,67 +38,42 @@ namespace StockSim.Runtime.Household
         public Transform InteractionOrigin => transform;
         public float InteractionRadius => interactionRadius;
 
-        public IReadOnlyList<InteractionOption> GetInteractionOptions()
+        public IReadOnlyList<InteractionOption> GetInteractionOptions() => _fallbackOptions;
+
+        public void ExecuteDirect(PlayerInteractionCoordinator coordinator)
         {
-            return role == FamilyRole.Daughter ? _daughterOptions : _wifeOptions;
+            OpenDialogue();
         }
 
         public void ExecuteOption(string optionId, PlayerInteractionCoordinator coordinator)
         {
-            if (householdState == null)
+            if (optionId == "talk")
             {
+                OpenDialogue();
+            }
+        }
+
+        private void OpenDialogue()
+        {
+            if (uiCoordinator == null)
+            {
+                uiCoordinator = FindAnyObjectByType<HouseholdUiCoordinator>();
+            }
+            if (uiCoordinator != null)
+            {
+                uiCoordinator.OpenFamilyDialogue(role);
                 return;
             }
 
-            if (role == FamilyRole.Daughter)
+            if (sessionController == null)
             {
-                switch (optionId)
-                {
-                    case "play":
-                        householdState.ApplyDaughterMoodBoost(4);
-                        householdState.ShowSubtitle("Daughter: \"Yay! Let's play together, Dad!\"");
-                        break;
-                    case "hug":
-                        householdState.ApplyDaughterMoodBoost(3);
-                        householdState.ShowSubtitle("You hug your daughter. She smiles brightly.");
-                        break;
-                    case "buy_toy":
-                        if (householdState.TrySpendCash(25))
-                        {
-                            householdState.ApplyDaughterMoodBoost(8);
-                            householdState.ShowSubtitle("Daughter: \"Thank you for the new toy!\"");
-                        }
-                        else
-                        {
-                            householdState.ShowSubtitle("Not enough cash for a toy ($25).");
-                        }
-                        break;
-                }
+                sessionController = FindAnyObjectByType<MarketSessionController>();
             }
-            else
+            if (sessionController != null && sessionController.IsInitialized)
             {
-                switch (optionId)
-                {
-                    case "talk":
-                        householdState.ApplyWifeMoodBoost(3);
-                        householdState.ShowSubtitle("Wife: \"Take your time with the market today - we've got this.\"");
-                        break;
-                    case "hug":
-                        householdState.ApplyWifeMoodBoost(4);
-                        householdState.ShowSubtitle("You share a supportive hug with your wife.");
-                        break;
-                    case "give_gift":
-                        if (householdState.TrySpendCash(40))
-                        {
-                            householdState.ApplyWifeMoodBoost(8);
-                            householdState.ShowSubtitle("Wife: \"That's so thoughtful of you - thank you!\"");
-                        }
-                        else
-                        {
-                            householdState.ShowSubtitle("Not enough cash for a gift ($40).");
-                        }
-                        break;
-                }
+                FamilyMember member = role == FamilyRole.Wife ? FamilyMember.Wife : FamilyMember.Daughter;
+                HouseholdActionResult res = sessionController.PassTimeWithFamily(member, 60);
+                householdState?.ShowSubtitle(res.Message);
             }
         }
     }

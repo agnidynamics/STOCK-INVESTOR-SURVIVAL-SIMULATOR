@@ -26,6 +26,7 @@ namespace StockSim.Runtime.Player
         private float _nextScanTime;
         private bool _inTradingMode;
         private bool _inModalPanel;
+        private Action _onModalEscape;
 
         public event Action<string> OnHintShown;
         public event Action OnHintHidden;
@@ -34,6 +35,7 @@ namespace StockSim.Runtime.Player
         public event Action<bool> OnTradingModeChanged;
 
         public bool IsInTradingMode => _inTradingMode;
+        public bool IsInModalPanel => _inModalPanel;
         public bool IsInteractionMenuOpen => _activeInteractable != null;
         public IProximityInteractable NearbyInteractable => _nearbyInteractable;
         public PlayerFpsController FpsController => fpsController;
@@ -109,7 +111,14 @@ namespace StockSim.Runtime.Player
             {
                 if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 {
-                    NotifyModalClosed();
+                    if (_onModalEscape != null)
+                    {
+                        _onModalEscape.Invoke();
+                    }
+                    else
+                    {
+                        NotifyModalClosed();
+                    }
                 }
                 return;
             }
@@ -160,6 +169,12 @@ namespace StockSim.Runtime.Player
         {
             if (_nearbyInteractable == null || _inTradingMode || _inModalPanel)
             {
+                return;
+            }
+
+            if (_nearbyInteractable is IDirectProximityInteractable direct)
+            {
+                direct.ExecuteDirect(this);
                 return;
             }
 
@@ -288,9 +303,10 @@ namespace StockSim.Runtime.Player
             OnTradingModeChanged?.Invoke(false);
         }
 
-        public void NotifyModalOpened()
+        public void NotifyModalOpened(Action onEscapeClose = null)
         {
             _inModalPanel = true;
+            _onModalEscape = onEscapeClose;
             _activeInteractable = null;
             OnHintHidden?.Invoke();
             OnOptionsHidden?.Invoke();
@@ -304,6 +320,7 @@ namespace StockSim.Runtime.Player
         public void NotifyModalClosed()
         {
             _inModalPanel = false;
+            _onModalEscape = null;
             if (upgradePanelBehaviour != null && upgradePanelBehaviour.gameObject.activeSelf)
             {
                 upgradePanelBehaviour.SendMessage("ClosePanel", SendMessageOptions.DontRequireReceiver);

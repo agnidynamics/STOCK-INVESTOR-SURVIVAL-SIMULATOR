@@ -90,6 +90,14 @@ namespace StockSim.Tests.EditMode
             Assert.AreEqual(
                 "Wholesale wireless spectrum lessor and rural microwave backhaul operator.",
                 db.GetById("TELE_004")?.BusinessDescription);
+
+            // Standardized US spelling & backward-compatible parsing
+            Assert.AreEqual("Defense", MarketSector.Defense.ToDisplayName());
+            Assert.AreEqual("DEF", MarketSector.Defense.ToIdPrefix());
+            Assert.IsTrue(MarketSectorExtensions.TryParseSector("Defence", out MarketSector parsedLegacy));
+            Assert.AreEqual(MarketSector.Defense, parsedLegacy);
+            Assert.IsTrue(MarketSectorExtensions.TryParseSector("Defense", out MarketSector parsedUs));
+            Assert.AreEqual(MarketSector.Defense, parsedUs);
         }
 
         private static bool IsAsciiOnly(string value)

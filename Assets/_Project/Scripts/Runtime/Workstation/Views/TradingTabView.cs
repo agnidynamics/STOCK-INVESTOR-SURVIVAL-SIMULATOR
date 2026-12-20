@@ -273,8 +273,8 @@ namespace StockSim.Runtime.Workstation.Views
                             marketStatusHintText.color = InvestorProTheme.WarningAmber;
                             break;
                         case MarketStatus.Weekend:
-                            marketStatusHintText.text = "Weekend  -  Market Closed  |  Resumes Monday 10:00 AM";
-                            marketStatusHintText.color = InvestorProTheme.TextMuted;
+                            marketStatusHintText.text = "Market Closed - Weekend  |  Exit desk to Shop, Pay Loan, or Sleep";
+                            marketStatusHintText.color = InvestorProTheme.WarningAmber;
                             break;
                         default:
                             marketStatusHintText.text = "Market Closed  |  Trading disabled until 10:00 AM";

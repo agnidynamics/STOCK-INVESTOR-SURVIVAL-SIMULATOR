@@ -7,7 +7,7 @@ namespace StockSim.Core.Market
         Finance = 2,
         Energy = 3,
         Automotive = 4,
-        Defence = 5,
+        Defense = 5,
         ConsumerGoods = 6,
         Chemicals = 7,
         RealEstate = 8,
@@ -35,10 +35,22 @@ namespace StockSim.Core.Market
         {
             switch (sector)
             {
+                case MarketSector.Defense: return "Defense";
                 case MarketSector.ConsumerGoods: return "Consumer Goods";
                 case MarketSector.RealEstate: return "Real Estate";
                 default: return sector.ToString();
             }
+        }
+
+        public static bool TryParseSector(string raw, out MarketSector sector)
+        {
+            if (string.Equals(raw, "Defence", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, "Defense", System.StringComparison.OrdinalIgnoreCase))
+            {
+                sector = MarketSector.Defense;
+                return true;
+            }
+            return System.Enum.TryParse(raw, ignoreCase: true, out sector);
         }
 
         public static string ToIdPrefix(this MarketSector sector)
@@ -50,7 +62,7 @@ namespace StockSim.Core.Market
                 case MarketSector.Finance: return "FIN";
                 case MarketSector.Energy: return "ENG";
                 case MarketSector.Automotive: return "AUTO";
-                case MarketSector.Defence: return "DEF";
+                case MarketSector.Defense: return "DEF";
                 case MarketSector.ConsumerGoods: return "CONS";
                 case MarketSector.Chemicals: return "CHEM";
                 case MarketSector.RealEstate: return "REAL";

@@ -418,28 +418,32 @@ namespace StockSim.Editor
             rightRt.anchorMax = new Vector2(1f, 0.5f);
             rightRt.pivot = new Vector2(1f, 0.5f);
             rightRt.anchoredPosition = new Vector2(-24f, 0f);
-            rightRt.sizeDelta = new Vector2(540f, 92f);
+            rightRt.sizeDelta = new Vector2(620f, 92f);
 
             // Top Row: Date | Time | Status Dot + Label
-            TMP_Text dateTxt = CreateText("DateText", rightGo.transform, "Mon, 02 Jun 2025", 18f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
+            TMP_Text dateTxt = CreateText("DateText", rightGo.transform, "Mon, 02 Jun 2025", 17f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
             dateTxt.rectTransform.anchorMin = new Vector2(0f, 0.56f);
-            dateTxt.rectTransform.anchorMax = new Vector2(0.43f, 0.98f);
+            dateTxt.rectTransform.anchorMax = new Vector2(0.35f, 0.98f);
             dateTxt.rectTransform.offsetMin = Vector2.zero;
             dateTxt.rectTransform.offsetMax = Vector2.zero;
 
-            TMP_Text timeTxt = CreateText("TimeText", rightGo.transform, "6:00 AM", 19f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
-            timeTxt.rectTransform.anchorMin = new Vector2(0.44f, 0.56f);
-            timeTxt.rectTransform.anchorMax = new Vector2(0.67f, 0.98f);
+            TMP_Text timeTxt = CreateText("TimeText", rightGo.transform, "6:00 AM", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
+            timeTxt.rectTransform.anchorMin = new Vector2(0.36f, 0.56f);
+            timeTxt.rectTransform.anchorMax = new Vector2(0.55f, 0.98f);
             timeTxt.rectTransform.offsetMin = Vector2.zero;
             timeTxt.rectTransform.offsetMax = Vector2.zero;
 
             Image statusDot = CreateImage("StatusDot", rightGo.transform, InvestorProTheme.WarningAmber, _circleSprite);
-            statusDot.rectTransform.anchorMin = new Vector2(0.705f, 0.77f);
-            statusDot.rectTransform.anchorMax = new Vector2(0.705f, 0.77f);
+            statusDot.rectTransform.anchorMin = new Vector2(0.58f, 0.77f);
+            statusDot.rectTransform.anchorMax = new Vector2(0.58f, 0.77f);
             statusDot.rectTransform.sizeDelta = new Vector2(13f, 13f);
 
             TMP_Text statusTxt = CreateText("StatusText", rightGo.transform, "Pre-Market", 18f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineLeft);
-            statusTxt.rectTransform.anchorMin = new Vector2(0.73f, 0.56f);
+            statusTxt.enableAutoSizing = true;
+            statusTxt.fontSizeMin = 13f;
+            statusTxt.fontSizeMax = 18f;
+            statusTxt.textWrappingMode = TextWrappingModes.NoWrap;
+            statusTxt.rectTransform.anchorMin = new Vector2(0.605f, 0.56f);
             statusTxt.rectTransform.anchorMax = new Vector2(1f, 0.98f);
             statusTxt.rectTransform.offsetMin = Vector2.zero;
             statusTxt.rectTransform.offsetMax = Vector2.zero;
@@ -1031,7 +1035,7 @@ namespace StockSim.Editor
             chartRef.rectTransform.anchoredPosition = new Vector2(-28f, -14f);
             chartRef.rectTransform.sizeDelta = new Vector2(0f, 32f);
 
-            DynamicLineGraph intradayGraph = BuildChartSurface(chartCard.transform, isIntraday: true, topInset: 54f, bottomInset: 44f);
+            DynamicLineGraph intradayGraph = BuildChartSurface(chartCard.transform, isIntraday: true, topInset: 62f, bottomInset: 44f);
 
             // 4. Bottom Action Bar (76px)
             Image actionBar = CreateRoundedImage("TradingActionBar", go.transform, InvestorProTheme.CardSlate, _cardSprite);
@@ -1448,7 +1452,7 @@ namespace StockSim.Editor
             lcRef.rectTransform.anchoredPosition = new Vector2(-22f, -12f);
             lcRef.rectTransform.sizeDelta = new Vector2(0f, 28f);
 
-            DynamicLineGraph lifetimeGraph = BuildChartSurface(chartCard.transform, isIntraday: false, topInset: 46f, bottomInset: 40f);
+            DynamicLineGraph lifetimeGraph = BuildChartSurface(chartCard.transform, isIntraday: false, topInset: 54f, bottomInset: 40f);
 
             // Bottom Footer Buttons
             TMP_Text liveNote = CreateText("LiveNote", card.transform, "Market simulation continues running while this window is open.", 15f, FontStyles.Italic, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
@@ -1512,7 +1516,7 @@ namespace StockSim.Editor
             RectTransform cRt = card.rectTransform;
             cRt.anchorMin = new Vector2(0.5f, 0.5f);
             cRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cRt.sizeDelta = new Vector2(780f, 590f);
+            cRt.sizeDelta = new Vector2(780f, 660f);
             Image cBorder = CreateRoundedImage("Border", card.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
             StretchFull(cBorder.rectTransform);
             cBorder.raycastTarget = false;
@@ -1593,11 +1597,29 @@ namespace StockSim.Editor
             sumBox.rectTransform.anchorMax = new Vector2(1f, 1f);
             sumBox.rectTransform.pivot = new Vector2(0.5f, 1f);
             sumBox.rectTransform.anchoredPosition = new Vector2(0f, -296f);
-            sumBox.rectTransform.sizeDelta = new Vector2(-64f, 146f);
+            sumBox.rectTransform.sizeDelta = new Vector2(-64f, 218f);
 
-            TMP_Text totalLbl = CreateSummaryRow(sumBox.transform, "TotalRow", -18f, "Total Cost:", "$100.00", 22f, FontStyles.Bold, InvestorProTheme.TextPrimary, out TMP_Text totalVal);
-            CreateSummaryRow(sumBox.transform, "CashRow", -62f, "Cash:", "$5,000.00  ->  $4,900.00", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text cashProj);
-            CreateSummaryRow(sumBox.transform, "SharesRow", -102f, "Shares:", "0  ->  1", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text sharesProj);
+            TMP_Text totalLbl = CreateSummaryRow(sumBox.transform, "TotalRow", -16f, "Total Cost:", "$100.00", 22f, FontStyles.Bold, InvestorProTheme.TextPrimary, out TMP_Text totalVal);
+            CreateSummaryRow(sumBox.transform, "CashRow", -58f, "Cash:", "$5,000.00  ->  $4,900.00", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text cashProj);
+            CreateSummaryRow(sumBox.transform, "SharesRow", -96f, "Shares:", "0  ->  1", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text sharesProj);
+
+            GameObject avgCostRow = CreateRect("AvgCostRow", sumBox.transform);
+            RectTransform acRt = avgCostRow.GetComponent<RectTransform>();
+            acRt.anchorMin = new Vector2(0f, 1f);
+            acRt.anchorMax = new Vector2(1f, 1f);
+            acRt.pivot = new Vector2(0.5f, 1f);
+            acRt.anchoredPosition = new Vector2(0f, -134f);
+            acRt.sizeDelta = new Vector2(0f, 32f);
+            CreateSummaryRow(avgCostRow.transform, "AvgCost", 0f, "Avg Cost:", "$0.00", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text avgCostVal);
+
+            GameObject realizedRow = CreateRect("RealizedPnLRow", sumBox.transform);
+            RectTransform rpRt = realizedRow.GetComponent<RectTransform>();
+            rpRt.anchorMin = new Vector2(0f, 1f);
+            rpRt.anchorMax = new Vector2(1f, 1f);
+            rpRt.pivot = new Vector2(0.5f, 1f);
+            rpRt.anchoredPosition = new Vector2(0f, -172f);
+            rpRt.sizeDelta = new Vector2(0f, 32f);
+            CreateSummaryRow(realizedRow.transform, "RealizedPnL", 0f, "Est. Realized P/L:", "+$0.00", 19f, FontStyles.Bold, InvestorProTheme.PositiveGreen, out TMP_Text realizedVal);
 
             // Validation Text
             TMP_Text valTxt = CreateText("ValidationText", card.transform, "$0.00 commission  |  Instant execution", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
@@ -1639,6 +1661,10 @@ namespace StockSim.Editor
             so.FindProperty("presetMaxButton").objectReferenceValue = pMax;
             so.FindProperty("totalLabelText").objectReferenceValue = totalLbl;
             so.FindProperty("totalValueText").objectReferenceValue = totalVal;
+            so.FindProperty("avgCostRow").objectReferenceValue = avgCostRow;
+            so.FindProperty("avgCostValueText").objectReferenceValue = avgCostVal;
+            so.FindProperty("realizedPnLRow").objectReferenceValue = realizedRow;
+            so.FindProperty("realizedPnLValueText").objectReferenceValue = realizedVal;
             so.FindProperty("cashProjectionText").objectReferenceValue = cashProj;
             so.FindProperty("sharesProjectionText").objectReferenceValue = sharesProj;
             so.FindProperty("validationText").objectReferenceValue = valTxt;
@@ -1669,7 +1695,7 @@ namespace StockSim.Editor
             for (int i = 0; i < 5; i++)
             {
                 float anchorY = 1f - (i / 4f);
-                TMP_Text yl = CreateText($"Y_{i}", yCol.transform, "$0.00", 14f, FontStyles.Normal, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineRight);
+                TMP_Text yl = CreateText($"Y_{i}", yCol.transform, "$0.00", 14f, FontStyles.Normal, InvestorProTheme.ChartYAxisLabel, TextAlignmentOptions.MidlineRight);
                 yl.rectTransform.anchorMin = new Vector2(0f, anchorY);
                 yl.rectTransform.anchorMax = new Vector2(1f, anchorY);
                 yl.rectTransform.pivot = new Vector2(1f, 0.5f);

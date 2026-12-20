@@ -150,8 +150,8 @@ namespace StockSim.Runtime.Workstation.Views
                     color = InvestorProTheme.NeutralSlate;
                     break;
                 case MarketStatus.Weekend:
-                    label = "Weekend";
-                    color = InvestorProTheme.TextMuted;
+                    label = "Market Closed - Weekend";
+                    color = InvestorProTheme.WarningAmber;
                     break;
                 default:
                     label = "Closed";

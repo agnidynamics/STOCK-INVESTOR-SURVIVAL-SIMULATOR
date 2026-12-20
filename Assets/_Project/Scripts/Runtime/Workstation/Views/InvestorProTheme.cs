@@ -28,6 +28,7 @@ namespace StockSim.Runtime.Workstation.Views
         public static readonly Color TextPrimary = Hex("#F2F6FC");
         public static readonly Color TextMuted = Hex("#8FA8C8");
         public static readonly Color TextSubtle = Hex("#6B84A6");
+        public static readonly Color ChartYAxisLabel = Hex("#B2C7E0");
 
         public static readonly Color PositiveGreen = Hex("#2EE58C");
         public static readonly Color PositivePillBg = Hex("#123A2C");

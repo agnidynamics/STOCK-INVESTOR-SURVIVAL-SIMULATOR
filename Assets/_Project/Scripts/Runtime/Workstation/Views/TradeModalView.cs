@@ -33,6 +33,10 @@ namespace StockSim.Runtime.Workstation.Views
         [Header("Summary & Validation")]
         [SerializeField] private TMP_Text totalLabelText;
         [SerializeField] private TMP_Text totalValueText;
+        [SerializeField] private GameObject avgCostRow;
+        [SerializeField] private TMP_Text avgCostValueText;
+        [SerializeField] private GameObject realizedPnLRow;
+        [SerializeField] private TMP_Text realizedPnLValueText;
         [SerializeField] private TMP_Text cashProjectionText;
         [SerializeField] private TMP_Text sharesProjectionText;
         [SerializeField] private TMP_Text validationText;
@@ -264,6 +268,25 @@ namespace StockSim.Runtime.Workstation.Views
 
             double totalUsd = MathUtil.Round2(_quantity * _lockedPrice);
             if (totalValueText != null) totalValueText.text = InvestorProTheme.FormatCurrency(totalUsd);
+
+            bool showSellMetrics = !_isBuyMode && holding != null && holding.SharesOwned > 0;
+            if (avgCostRow != null) avgCostRow.SetActive(showSellMetrics);
+            if (realizedPnLRow != null) realizedPnLRow.SetActive(showSellMetrics);
+            if (showSellMetrics)
+            {
+                double avgCost = holding.AveragePurchasePrice;
+                double estRealizedPnL = MathUtil.Round2((_lockedPrice - avgCost) * _quantity);
+                if (avgCostValueText != null)
+                {
+                    avgCostValueText.text = InvestorProTheme.FormatCurrency(avgCost);
+                    avgCostValueText.color = InvestorProTheme.TextPrimary;
+                }
+                if (realizedPnLValueText != null)
+                {
+                    realizedPnLValueText.text = InvestorProTheme.FormatSignedCurrency(estRealizedPnL);
+                    realizedPnLValueText.color = InvestorProTheme.GetDeltaColor(estRealizedPnL);
+                }
+            }
 
             double projectedCash = _isBuyMode
                 ? MathUtil.Round2(cashNow - totalUsd)

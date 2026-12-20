@@ -26,4 +26,9 @@ namespace StockSim.Runtime.Player
         IReadOnlyList<InteractionOption> GetInteractionOptions();
         void ExecuteOption(string optionId, PlayerInteractionCoordinator coordinator);
     }
+
+    public interface IDirectProximityInteractable : IProximityInteractable
+    {
+        void ExecuteDirect(PlayerInteractionCoordinator coordinator);
+    }
 }

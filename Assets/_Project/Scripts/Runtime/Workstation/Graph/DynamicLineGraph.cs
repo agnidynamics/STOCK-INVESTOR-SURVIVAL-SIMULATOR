@@ -45,7 +45,7 @@ namespace StockSim.Runtime.Workstation.Graph
         [SerializeField] private float refDashGap = 10f;
         [SerializeField] private float padLeft = 10f;
         [SerializeField] private float padRight = 16f;
-        [SerializeField] private float padTop = 14f;
+        [SerializeField] private float padTop = 20f;
         [SerializeField] private float padBottom = 14f;
 
         private readonly List<NormalizedSample> _samples = new List<NormalizedSample>(64);
@@ -309,6 +309,7 @@ namespace StockSim.Runtime.Workstation.Graph
                     double t = count > 1 ? 1.0d - ((double)i / (count - 1)) : 0.5d;
                     double val = _yMin + (_yMax - _yMin) * t;
                     yAxisLabels[i].text = InvestorProTheme.FormatCurrency(val);
+                    yAxisLabels[i].color = InvestorProTheme.ChartYAxisLabel;
                 }
             }
         }
