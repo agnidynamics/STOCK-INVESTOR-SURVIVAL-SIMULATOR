@@ -64,6 +64,16 @@ namespace StockSim.Runtime.Session
             }
         }
 
+        public bool IsMarketOpen => CurrentMarketStatus == MarketStatus.MarketOpen;
+        public bool CanBuyShares => IsMarketOpen;
+
+        public bool CanSellShares(string companyId)
+        {
+            if (!IsMarketOpen || _session == null || string.IsNullOrEmpty(companyId)) return false;
+            HoldingState holding = _session.Portfolio.GetHolding(companyId);
+            return holding != null && holding.SharesOwned > 0;
+        }
+
         public event Action OnSessionInitialized;
         public event Action OnClockUpdated;
         public event Action OnPricesUpdated;

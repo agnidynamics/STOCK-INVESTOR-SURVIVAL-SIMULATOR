@@ -2,6 +2,7 @@ using System;
 using StockSim.Core.Portfolio;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StockSim.Runtime.Workstation.Views
@@ -21,6 +22,9 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private Button sellButton;
         [SerializeField] private CanvasGroup sellCanvasGroup;
 
+        private bool _hasSellState;
+        private bool _lastIsMarketOpen;
+
         public string CompanyId { get; private set; }
         public Button TradeButton => tradeButton;
         public Button SellButton => sellButton;
@@ -34,6 +38,7 @@ namespace StockSim.Runtime.Workstation.Views
         {
             if (v == null) return;
             CompanyId = v.CompanyId;
+            _hasSellState = false;
 
             if (backgroundImage != null)
             {
@@ -52,16 +57,6 @@ namespace StockSim.Runtime.Workstation.Views
                 riskBadgeText.color = badgeFg;
             }
 
-            if (sharesText != null) sharesText.text = v.SharesOwned.ToString();
-            if (avgCostText != null) avgCostText.text = InvestorProTheme.FormatCurrency(v.AveragePurchasePrice);
-            if (livePriceText != null) livePriceText.text = InvestorProTheme.FormatCurrency(v.CurrentPrice);
-            if (marketValueText != null) marketValueText.text = InvestorProTheme.FormatCurrency(v.CurrentMarketValue);
-            if (unrealizedPnLText != null)
-            {
-                unrealizedPnLText.text = $"{InvestorProTheme.FormatSignedCurrency(v.UnrealizedPnLUsd)} ({InvestorProTheme.FormatSignedPercent(v.UnrealizedPnLPercent)})";
-                unrealizedPnLText.color = InvestorProTheme.GetDeltaColor(v.UnrealizedPnLUsd);
-            }
-
             string capturedId = v.CompanyId;
             if (tradeButton != null)
             {
@@ -72,11 +67,50 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 sellButton.onClick.RemoveAllListeners();
                 sellButton.onClick.AddListener(() => onSellClicked?.Invoke(capturedId));
-                sellButton.interactable = isMarketOpen;
             }
-            if (sellCanvasGroup != null)
+
+            RefreshLive(v, isMarketOpen);
+        }
+
+        public void RefreshLive(HoldingValuation v, bool isMarketOpen)
+        {
+            if (v == null) return;
+
+            if (sharesText != null) sharesText.text = v.SharesOwned.ToString();
+            if (avgCostText != null) avgCostText.text = InvestorProTheme.FormatCurrency(v.AveragePurchasePrice);
+            if (livePriceText != null) livePriceText.text = InvestorProTheme.FormatCurrency(v.CurrentPrice);
+            if (marketValueText != null) marketValueText.text = InvestorProTheme.FormatCurrency(v.CurrentMarketValue);
+            if (unrealizedPnLText != null)
             {
-                sellCanvasGroup.alpha = isMarketOpen ? 1.0f : 0.38f;
+                unrealizedPnLText.text = $"{InvestorProTheme.FormatSignedCurrency(v.UnrealizedPnLUsd)} ({InvestorProTheme.FormatSignedPercent(v.UnrealizedPnLPercent)})";
+                unrealizedPnLText.color = InvestorProTheme.GetDeltaColor(v.UnrealizedPnLUsd);
+            }
+
+            if (!_hasSellState || isMarketOpen != _lastIsMarketOpen)
+            {
+                _lastIsMarketOpen = isMarketOpen;
+                _hasSellState = true;
+
+                if (sellButton != null)
+                {
+                    if (!isMarketOpen && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == sellButton.gameObject)
+                    {
+                        EventSystem.current.SetSelectedGameObject(null);
+                    }
+                    if (sellButton.interactable != isMarketOpen)
+                    {
+                        sellButton.interactable = isMarketOpen;
+                    }
+                }
+
+                if (sellCanvasGroup != null)
+                {
+                    float targetAlpha = isMarketOpen ? 1.0f : 0.38f;
+                    if (!Mathf.Approximately(sellCanvasGroup.alpha, targetAlpha))
+                    {
+                        sellCanvasGroup.alpha = targetAlpha;
+                    }
+                }
             }
         }
     }

@@ -36,6 +36,8 @@ namespace StockSim.Runtime.Workstation.Views
         private Action<string> _onTradeClicked;
         private Action<string> _onSellClicked;
         private Action _onBrowseCompaniesClicked;
+        private bool _hasMarketOpenState;
+        private bool _lastIsMarketOpen;
 
         public int HoldingRowCount => _rows.Count;
 
@@ -61,10 +63,11 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 _session.OnPortfolioOrCashChanged += RefreshAll;
                 _session.OnPricesUpdated += RefreshAll;
-                _session.OnClockUpdated += RefreshAll;
+                _session.OnClockUpdated += HandleClockUpdated;
                 _session.OnSessionInitialized += RefreshAll;
             }
 
+            _hasMarketOpenState = false;
             RefreshAll();
         }
 
@@ -79,8 +82,19 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 _session.OnPortfolioOrCashChanged -= RefreshAll;
                 _session.OnPricesUpdated -= RefreshAll;
-                _session.OnClockUpdated -= RefreshAll;
+                _session.OnClockUpdated -= HandleClockUpdated;
                 _session.OnSessionInitialized -= RefreshAll;
+            }
+        }
+
+        private void HandleClockUpdated()
+        {
+            if (_session == null || !_session.IsInitialized) return;
+
+            bool isOpen = _session.IsMarketOpen;
+            if (!_hasMarketOpenState || isOpen != _lastIsMarketOpen)
+            {
+                RefreshAll();
             }
         }
 
@@ -116,19 +130,27 @@ namespace StockSim.Runtime.Workstation.Views
             if (emptyStatePanel != null) emptyStatePanel.SetActive(!hasHoldings);
             if (tableContainer != null) tableContainer.SetActive(hasHoldings);
 
-            for (int i = 0; i < _rows.Count; i++)
-            {
-                if (_rows[i] != null) Destroy(_rows[i].gameObject);
-            }
-            _rows.Clear();
+            bool isMarketOpen = _session.IsMarketOpen;
+            _hasMarketOpenState = true;
+            _lastIsMarketOpen = isMarketOpen;
 
             if (!hasHoldings || rowTemplate == null || rowsContainer == null)
             {
+                ClearRows();
                 return;
             }
 
+            if (MatchesExistingOrder(valuations))
+            {
+                for (int i = 0; i < _rows.Count; i++)
+                {
+                    _rows[i].RefreshLive(valuations[i], isMarketOpen);
+                }
+                return;
+            }
+
+            ClearRows();
             rowTemplate.gameObject.SetActive(false);
-            bool isMarketOpen = _session.Session.Clock.IsMarketOpen;
 
             for (int i = 0; i < valuations.Count; i++)
             {
@@ -139,6 +161,28 @@ namespace StockSim.Runtime.Workstation.Views
                 row.Bind(v, (i % 2) == 1, isMarketOpen, HandleTradeClicked, HandleSellClicked);
                 _rows.Add(row);
             }
+        }
+
+        private bool MatchesExistingOrder(List<HoldingValuation> valuations)
+        {
+            if (_rows.Count != valuations.Count) return false;
+            for (int i = 0; i < valuations.Count; i++)
+            {
+                if (_rows[i] == null || !string.Equals(_rows[i].CompanyId, valuations[i].CompanyId, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void ClearRows()
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i] != null) Destroy(_rows[i].gameObject);
+            }
+            _rows.Clear();
         }
 
         private void HandleTradeClicked(string companyId)

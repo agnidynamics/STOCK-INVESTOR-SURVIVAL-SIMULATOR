@@ -5,6 +5,7 @@ using StockSim.Runtime.Session;
 using StockSim.Runtime.Workstation.Graph;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StockSim.Runtime.Workstation.Views
@@ -50,6 +51,10 @@ namespace StockSim.Runtime.Workstation.Views
         private Action<string> _onCompanyInfoClicked;
         private Action<string> _onBuyClicked;
         private Action<string> _onSellClicked;
+        private bool _hasButtonState;
+        private MarketStatus _lastMarketStatus;
+        private bool _lastCanBuy;
+        private bool _lastCanSell;
 
         public DynamicLineGraph IntradayGraph => intradayGraph;
         public Button BuyButton => buyButton;
@@ -100,11 +105,12 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 _session.OnCompanySelected += HandleCompanySelected;
                 _session.OnPricesUpdated += RefreshAll;
-                _session.OnClockUpdated += RefreshAll;
+                _session.OnClockUpdated += HandleClockUpdated;
                 _session.OnPortfolioOrCashChanged += RefreshPositionAndButtons;
                 _session.OnSessionInitialized += RefreshAll;
             }
 
+            _hasButtonState = false;
             RefreshAll();
         }
 
@@ -119,9 +125,21 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 _session.OnCompanySelected -= HandleCompanySelected;
                 _session.OnPricesUpdated -= RefreshAll;
-                _session.OnClockUpdated -= RefreshAll;
+                _session.OnClockUpdated -= HandleClockUpdated;
                 _session.OnPortfolioOrCashChanged -= RefreshPositionAndButtons;
                 _session.OnSessionInitialized -= RefreshAll;
+            }
+        }
+
+        private void HandleClockUpdated()
+        {
+            if (_session == null || !_session.IsInitialized) return;
+
+            MarketStatus status = _session.CurrentMarketStatus;
+            bool statusChanged = !_hasButtonState || status != _lastMarketStatus;
+            if (statusChanged || status == MarketStatus.MarketOpen)
+            {
+                RefreshAll();
             }
         }
 
@@ -239,36 +257,74 @@ namespace StockSim.Runtime.Workstation.Views
             }
 
             MarketStatus status = _session.CurrentMarketStatus;
-            bool isOpen = status == MarketStatus.MarketOpen;
-            if (marketStatusHintText != null)
+            if (!_hasButtonState || status != _lastMarketStatus)
             {
-                switch (status)
+                _lastMarketStatus = status;
+                if (marketStatusHintText != null)
                 {
-                    case MarketStatus.MarketOpen:
-                        marketStatusHintText.text = "Market Open  |  Instant execution  |  $0.00 commission";
-                        marketStatusHintText.color = InvestorProTheme.PositiveGreen;
-                        break;
-                    case MarketStatus.PreMarket:
-                        marketStatusHintText.text = "Market Opens at 10:00 AM  |  Trading disabled";
-                        marketStatusHintText.color = InvestorProTheme.WarningAmber;
-                        break;
-                    case MarketStatus.Weekend:
-                        marketStatusHintText.text = "Weekend  -  Market Closed  |  Resumes Monday 10:00 AM";
-                        marketStatusHintText.color = InvestorProTheme.TextMuted;
-                        break;
-                    default:
-                        marketStatusHintText.text = "Market Closed  |  Trading disabled until 10:00 AM";
-                        marketStatusHintText.color = InvestorProTheme.NeutralSlate;
-                        break;
+                    switch (status)
+                    {
+                        case MarketStatus.MarketOpen:
+                            marketStatusHintText.text = "Market Open  |  Instant execution  |  $0.00 commission";
+                            marketStatusHintText.color = InvestorProTheme.PositiveGreen;
+                            break;
+                        case MarketStatus.PreMarket:
+                            marketStatusHintText.text = "Market Opens at 10:00 AM  |  Trading disabled";
+                            marketStatusHintText.color = InvestorProTheme.WarningAmber;
+                            break;
+                        case MarketStatus.Weekend:
+                            marketStatusHintText.text = "Weekend  -  Market Closed  |  Resumes Monday 10:00 AM";
+                            marketStatusHintText.color = InvestorProTheme.TextMuted;
+                            break;
+                        default:
+                            marketStatusHintText.text = "Market Closed  |  Trading disabled until 10:00 AM";
+                            marketStatusHintText.color = InvestorProTheme.NeutralSlate;
+                            break;
+                    }
                 }
             }
 
-            bool canBuy = isOpen;
-            bool canSell = isOpen && owned > 0;
-            if (buyButton != null) buyButton.interactable = canBuy;
-            if (buyCanvasGroup != null) buyCanvasGroup.alpha = canBuy ? 1.0f : 0.38f;
-            if (sellButton != null) sellButton.interactable = canSell;
-            if (sellCanvasGroup != null) sellCanvasGroup.alpha = canSell ? 1.0f : 0.38f;
+            bool canBuy = _session.CanBuyShares;
+            bool canSell = _session.CanSellShares(companyId);
+
+            if (!_hasButtonState || canBuy != _lastCanBuy)
+            {
+                _lastCanBuy = canBuy;
+                ApplyButtonInteractableState(buyButton, buyCanvasGroup, canBuy);
+            }
+
+            if (!_hasButtonState || canSell != _lastCanSell)
+            {
+                _lastCanSell = canSell;
+                ApplyButtonInteractableState(sellButton, sellCanvasGroup, canSell);
+            }
+
+            _hasButtonState = true;
+        }
+
+        private static void ApplyButtonInteractableState(Button button, CanvasGroup canvasGroup, bool interactable)
+        {
+            if (button != null)
+            {
+                if (!interactable && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject)
+                {
+                    EventSystem.current.SetSelectedGameObject(null);
+                }
+
+                if (button.interactable != interactable)
+                {
+                    button.interactable = interactable;
+                }
+            }
+
+            if (canvasGroup != null)
+            {
+                float targetAlpha = interactable ? 1.0f : 0.38f;
+                if (!Mathf.Approximately(canvasGroup.alpha, targetAlpha))
+                {
+                    canvasGroup.alpha = targetAlpha;
+                }
+            }
         }
     }
 }

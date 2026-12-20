@@ -635,6 +635,50 @@ namespace StockSim.Tests.EditMode
             Assert.AreEqual(firstHeadlineBefore, _newsDb.MorningNews[0].Headline);
         }
 
+        [Test]
+        public void MarketClose_FiresStrictlyOnceAt4PM_AndIsMarketOpenStaysFalseThrough11PM()
+        {
+            double[] speeds = { 1.0d, 4.0d };
+            foreach (double speed in speeds)
+            {
+                var session = CreateSession(new SeededRandomSource(888UL), new DateTime(2025, 6, 2)); // Monday
+                session.Clock.SetSpeedMultiplier(speed);
+
+                int marketCloseCount = 0;
+                session.OnMarketClosed += () => marketCloseCount++;
+
+                // Pre-Market (6:00 AM -> 9:59 AM)
+                Assert.IsFalse(session.Clock.IsMarketOpen);
+                session.Clock.AdvanceInGameSeconds(GameClock.MarketOpenSeconds - 120.0d - session.Clock.InGameSeconds, allowAutoRollover: false);
+                Assert.IsFalse(session.Clock.IsMarketOpen);
+                Assert.AreEqual(0, marketCloseCount);
+
+                // Jump to 3:58 PM during active market hours
+                Assert.IsTrue(session.SkipToMarketOpen());
+                Assert.IsTrue(session.Clock.IsMarketOpen);
+                session.Clock.AdvanceInGameSeconds(57480.0d - session.Clock.InGameSeconds, allowAutoRollover: false); // 3:58 PM
+                Assert.IsTrue(session.Clock.IsMarketOpen);
+
+                // Step across 4:00 PM through 10:55 PM in small real-time ticks
+                double realDelta = speed == 4.0d ? 0.25d : 0.5d;
+                int guard = 0;
+                while (session.Clock.DayNumber == 1 && session.Clock.InGameSeconds < GameClock.DayEndSeconds - 300.0d && guard++ < 5000)
+                {
+                    session.AdvanceRealTime(realDelta);
+                    if (session.Clock.InGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d)
+                    {
+                        Assert.IsFalse(session.Clock.IsMarketOpen,
+                            $"IsMarketOpen became true after 4 PM at {session.Clock.InGameSeconds}s (speed {speed}x)");
+                        Assert.IsTrue(session.Clock.MarketClosedToday);
+                        Assert.AreEqual(1, marketCloseCount,
+                            $"OnMarketClosed count={marketCloseCount} at {session.Clock.InGameSeconds}s (speed {speed}x)");
+                    }
+                }
+
+                Assert.AreEqual(1, marketCloseCount, $"Expected strictly 1 OnMarketClosed at speed {speed}x");
+            }
+        }
+
         private sealed class SequenceRandomSource : IRandomSource
         {
             private readonly Queue<double> _doubles;
