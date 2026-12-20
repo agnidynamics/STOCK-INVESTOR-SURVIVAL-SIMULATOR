@@ -20,14 +20,14 @@ namespace StockSim.Runtime.Household
         [SerializeField] private float interactionRadius = 2.3f;
         [SerializeField] private HouseholdStateBridge householdState;
 
-        private static readonly InteractionOption[] DaughterOptions =
+        private readonly InteractionOption[] _daughterOptions =
         {
             new InteractionOption("play", "Play", isPrimary: true),
             new InteractionOption("hug", "Hug"),
             new InteractionOption("buy_toy", "Buy Toy ($25)")
         };
 
-        private static readonly InteractionOption[] WifeOptions =
+        private readonly InteractionOption[] _wifeOptions =
         {
             new InteractionOption("talk", "Talk", isPrimary: true),
             new InteractionOption("hug", "Hug"),
@@ -43,7 +43,7 @@ namespace StockSim.Runtime.Household
 
         public IReadOnlyList<InteractionOption> GetInteractionOptions()
         {
-            return role == FamilyRole.Daughter ? DaughterOptions : WifeOptions;
+            return role == FamilyRole.Daughter ? _daughterOptions : _wifeOptions;
         }
 
         public void ExecuteOption(string optionId, PlayerInteractionCoordinator coordinator)

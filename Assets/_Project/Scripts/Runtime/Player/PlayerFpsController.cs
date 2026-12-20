@@ -85,10 +85,10 @@ namespace StockSim.Runtime.Player
             HandleMove();
         }
 
-        public void SetExploreActive(bool active)
+        public void SetExploreActive(bool active, bool? overrideCursorLocked = null)
         {
             _exploreActive = active;
-            ApplyCursorState(active);
+            ApplyCursorState(overrideCursorLocked ?? active);
         }
 
         public void BlendCameraToTarget(Transform target, float duration = 0.45f)
@@ -99,6 +99,7 @@ namespace StockSim.Runtime.Player
             }
 
             _cameraDetached = true;
+            playerCamera.transform.SetParent(null, true);
             if (_cameraBlendRoutine != null)
             {
                 StopCoroutine(_cameraBlendRoutine);

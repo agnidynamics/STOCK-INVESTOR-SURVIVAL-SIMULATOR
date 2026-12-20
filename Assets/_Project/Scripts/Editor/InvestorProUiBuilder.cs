@@ -51,8 +51,11 @@ namespace StockSim.Editor
             Debug.Log($"[InvestorProUiBuilder] Selected deterministic Day-1 Breaking News seed: {breakingSeed}");
 
             GameObject prefab = BuildMonitorPrefab();
+            Phase2CWorkstationSetup.ApplyCursorAndHoverToPrefab();
+            prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             BuildSandboxScene(prefab, breakingSeed);
             MountPrefabInSampleScene(prefab, breakingSeed);
+            Phase2CWorkstationSetup.WireSampleScene();
 
             // Leave 99_Sandbox_MarketUI open for Play Mode verification
             EditorSceneManager.OpenScene(SandboxScenePath, OpenSceneMode.Single);

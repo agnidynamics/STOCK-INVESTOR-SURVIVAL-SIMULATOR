@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StockSim.Runtime.Workstation.Views;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,6 +15,7 @@ namespace StockSim.Runtime.Player
         [SerializeField] private PlayerFpsController fpsController;
         [SerializeField] private MonoBehaviour optionsBarBehaviour;
         [SerializeField] private MonoBehaviour upgradePanelBehaviour;
+        [SerializeField] private InvestorProMonitorController monitorController;
         [SerializeField] private GameObject tradingModeOverlay;
         [SerializeField] private UnityEngine.UI.Button exitTradingButton;
         [SerializeField] private float scanInterval = 0.08f;
@@ -36,6 +38,7 @@ namespace StockSim.Runtime.Player
         public IProximityInteractable NearbyInteractable => _nearbyInteractable;
         public PlayerFpsController FpsController => fpsController;
         public MonoBehaviour UpgradePanelBehaviour => upgradePanelBehaviour;
+        public InvestorProMonitorController MonitorController => monitorController;
 
         private void Awake()
         {
@@ -56,11 +59,39 @@ namespace StockSim.Runtime.Player
             {
                 exitTradingButton.onClick.RemoveListener(ExitTradingMode);
             }
+            UnbindMonitorController();
         }
 
         private void Start()
         {
+            BindMonitorController();
             RefreshRegistry();
+        }
+
+        private void BindMonitorController()
+        {
+            if (monitorController == null)
+            {
+                monitorController = FindAnyObjectByType<InvestorProMonitorController>();
+            }
+            if (monitorController != null)
+            {
+                monitorController.OnExitDeskRequested -= HandleMonitorExitDeskRequested;
+                monitorController.OnExitDeskRequested += HandleMonitorExitDeskRequested;
+            }
+        }
+
+        private void UnbindMonitorController()
+        {
+            if (monitorController != null)
+            {
+                monitorController.OnExitDeskRequested -= HandleMonitorExitDeskRequested;
+            }
+        }
+
+        private void HandleMonitorExitDeskRequested()
+        {
+            ExitTradingMode();
         }
 
         private void Update()
@@ -69,7 +100,7 @@ namespace StockSim.Runtime.Player
             {
                 if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 {
-                    ExitTradingMode();
+                    HandleTradingModeEscape();
                 }
                 return;
             }
@@ -107,7 +138,7 @@ namespace StockSim.Runtime.Player
         public void RefreshRegistry()
         {
             _registered.Clear();
-            var behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            var behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude);
             foreach (var b in behaviours)
             {
                 if (b is IProximityInteractable interactable)
@@ -169,6 +200,27 @@ namespace StockSim.Runtime.Player
             }
         }
 
+        public void HandleTradingModeEscape()
+        {
+            if (!_inTradingMode)
+            {
+                return;
+            }
+
+            if (monitorController != null && monitorController.CursorController != null && monitorController.CursorController.IsTextInputFocused)
+            {
+                monitorController.CursorController.ClearTextInputFocus();
+                return;
+            }
+
+            if (monitorController != null && monitorController.TryCloseTopModal())
+            {
+                return;
+            }
+
+            ExitTradingMode();
+        }
+
         public void EnterTradingMode(Transform monitorCameraAnchor)
         {
             _inModalPanel = false;
@@ -177,25 +229,33 @@ namespace StockSim.Runtime.Player
                 upgradePanelBehaviour.SendMessage("ClosePanel", SendMessageOptions.DontRequireReceiver);
             }
 
+            BindMonitorController();
+
             _inTradingMode = true;
             _activeInteractable = null;
             OnHintHidden?.Invoke();
             OnOptionsHidden?.Invoke();
 
+            Camera activeCam = fpsController != null && fpsController.PlayerCamera != null
+                ? fpsController.PlayerCamera
+                : Camera.main;
+
             if (fpsController != null)
             {
-                fpsController.SetExploreActive(false);
+                // Keep OS cursor locked & hidden while driving the virtual monitor cursor.
+                fpsController.SetExploreActive(false, overrideCursorLocked: true);
                 if (monitorCameraAnchor != null)
                 {
-                    fpsController.BlendCameraToTarget(monitorCameraAnchor, 0.48f);
+                    fpsController.BlendCameraToTarget(monitorCameraAnchor, 0.45f);
                 }
             }
 
             if (tradingModeOverlay != null)
             {
-                tradingModeOverlay.SetActive(true);
+                tradingModeOverlay.SetActive(monitorController == null);
             }
 
+            monitorController?.SetTradingModeActive(true, activeCam);
             OnTradingModeChanged?.Invoke(true);
         }
 
@@ -205,6 +265,8 @@ namespace StockSim.Runtime.Player
             {
                 return;
             }
+
+            monitorController?.SetTradingModeActive(false);
 
             _inTradingMode = false;
             if (tradingModeOverlay != null)

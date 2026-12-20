@@ -157,6 +157,14 @@ namespace SISS.UI.HUD
             ApplyActiveNavVisuals(tab);
         }
 
+        public void CloseMoodPopupImmediate()
+        {
+            if (moodPopupView != null)
+            {
+                moodPopupView.SetOpen(false, immediate: true);
+            }
+        }
+
         public void ShowSubtitle(string message)
         {
             if (string.IsNullOrEmpty(message))

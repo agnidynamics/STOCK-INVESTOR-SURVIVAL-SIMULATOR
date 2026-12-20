@@ -1,5 +1,7 @@
+using System;
 using StockSim.Core.News;
 using StockSim.Runtime.Session;
+using StockSim.Runtime.Workstation.Cursor;
 using UnityEngine;
 
 namespace StockSim.Runtime.Workstation.Views
@@ -17,6 +19,7 @@ namespace StockSim.Runtime.Workstation.Views
         [Header("Dependencies")]
         [SerializeField] private MarketSessionController sessionController;
         [SerializeField] private Canvas worldCanvas;
+        [SerializeField] private MonitorCursorController cursorController;
 
         [Header("Shell & Tab Views")]
         [SerializeField] private MonitorHeaderView headerView;
@@ -33,6 +36,7 @@ namespace StockSim.Runtime.Workstation.Views
 
         public InvestorProTab ActiveTab { get; private set; } = InvestorProTab.Companies;
         public MarketSessionController SessionController => sessionController;
+        public MonitorCursorController CursorController => cursorController;
         public CompaniesTabView CompaniesTab => companiesTab;
         public TradingTabView TradingTab => tradingTab;
         public PortfolioTabView PortfolioTab => portfolioTab;
@@ -41,12 +45,22 @@ namespace StockSim.Runtime.Workstation.Views
         public TradeModalView TradeModal => tradeModal;
         public BreakingNewsToastView BreakingToast => breakingToast;
 
+        public bool HasOpenModal =>
+            (tradeModal != null && tradeModal.IsOpen) ||
+            (companyInfoModal != null && companyInfoModal.IsOpen);
+
+        public event Action OnExitDeskRequested;
+
         private void Start()
         {
             if (worldCanvas == null) worldCanvas = GetComponent<Canvas>();
             if (worldCanvas != null && worldCanvas.worldCamera == null)
             {
                 worldCanvas.worldCamera = Camera.main;
+            }
+            if (cursorController == null)
+            {
+                cursorController = GetComponent<MonitorCursorController>();
             }
 
             if (sessionController == null)
@@ -68,6 +82,7 @@ namespace StockSim.Runtime.Workstation.Views
             if (sessionController != null)
             {
                 sessionController.OnBreakingNewsPublished -= HandleBreakingNews;
+                sessionController.OnExitDeskRequested -= HandleExitDeskRequested;
             }
         }
 
@@ -118,8 +133,54 @@ namespace StockSim.Runtime.Workstation.Views
 
             sessionController.OnBreakingNewsPublished -= HandleBreakingNews;
             sessionController.OnBreakingNewsPublished += HandleBreakingNews;
+            sessionController.OnExitDeskRequested -= HandleExitDeskRequested;
+            sessionController.OnExitDeskRequested += HandleExitDeskRequested;
 
             SwitchToTab(InvestorProTab.Companies);
+        }
+
+        public void SetTradingModeActive(bool active, Camera activeCamera = null)
+        {
+            if (cursorController == null)
+            {
+                cursorController = GetComponent<MonitorCursorController>();
+            }
+
+            if (active)
+            {
+                Camera cam = activeCamera != null ? activeCamera : Camera.main;
+                if (worldCanvas != null && cam != null)
+                {
+                    worldCanvas.worldCamera = cam;
+                }
+                cursorController?.Activate(cam);
+            }
+            else
+            {
+                cursorController?.Deactivate();
+            }
+        }
+
+        public bool TryCloseTopModal()
+        {
+            if (tradeModal != null && tradeModal.IsOpen)
+            {
+                tradeModal.Close();
+                return true;
+            }
+
+            if (companyInfoModal != null && companyInfoModal.IsOpen)
+            {
+                companyInfoModal.Close();
+                return true;
+            }
+
+            return false;
+        }
+
+        private void HandleExitDeskRequested()
+        {
+            OnExitDeskRequested?.Invoke();
         }
 
         public void SwitchToTab(InvestorProTab tab)

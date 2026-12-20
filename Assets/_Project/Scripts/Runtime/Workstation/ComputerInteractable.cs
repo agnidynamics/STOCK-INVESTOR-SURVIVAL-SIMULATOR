@@ -13,7 +13,7 @@ namespace StockSim.Runtime.Workstation
         [SerializeField] private float interactionRadius = 2.4f;
         [SerializeField] private Transform monitorCameraAnchor;
 
-        private static readonly InteractionOption[] Options =
+        private readonly InteractionOption[] _options =
         {
             new InteractionOption("trading_mode", "Trading / Research Mode", isPrimary: true)
         };
@@ -23,7 +23,7 @@ namespace StockSim.Runtime.Workstation
         public Transform InteractionOrigin => transform;
         public float InteractionRadius => interactionRadius;
 
-        public IReadOnlyList<InteractionOption> GetInteractionOptions() => Options;
+        public IReadOnlyList<InteractionOption> GetInteractionOptions() => _options;
 
         public void ExecuteOption(string optionId, PlayerInteractionCoordinator coordinator)
         {
