@@ -18,14 +18,21 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private TMP_Text priceText;
         [SerializeField] private TMP_Text changePctText;
         [SerializeField] private TMP_Text dividendText;
+        [SerializeField] private Button infoButton;
         [SerializeField] private Button tradeButton;
 
         public string CompanyId { get; private set; }
         public string CompanyName { get; private set; }
         public string Ticker { get; private set; }
         public MarketSector Sector { get; private set; }
+        public Button InfoButton => infoButton;
+        public Button TradeButton => tradeButton;
 
-        public void BindStatic(CompanyRuntimeState state, bool isAlternateRow, Action<string> onTradeClicked)
+        public void BindStatic(
+            CompanyRuntimeState state,
+            bool isAlternateRow,
+            Action<string> onInfoClicked,
+            Action<string> onTradeClicked)
         {
             if (state == null) return;
             CompanyDefinition def = state.Definition;
@@ -50,7 +57,7 @@ namespace StockSim.Runtime.Workstation.Views
                 riskBadgeText.color = badgeFg;
             }
 
-            if (capSizeText != null) capSizeText.text = InvestorProTheme.FormatSizeCategory(def.SizeCategory);
+            if (capSizeText != null) capSizeText.text = InvestorProTheme.FormatMarketCap(def.MarketCapitalizationUsd);
 
             if (dividendText != null)
             {
@@ -66,10 +73,15 @@ namespace StockSim.Runtime.Workstation.Views
                 }
             }
 
+            string capturedId = def.CompanyId;
+            if (infoButton != null)
+            {
+                infoButton.onClick.RemoveAllListeners();
+                infoButton.onClick.AddListener(() => onInfoClicked?.Invoke(capturedId));
+            }
             if (tradeButton != null)
             {
                 tradeButton.onClick.RemoveAllListeners();
-                string capturedId = def.CompanyId;
                 tradeButton.onClick.AddListener(() => onTradeClicked?.Invoke(capturedId));
             }
 

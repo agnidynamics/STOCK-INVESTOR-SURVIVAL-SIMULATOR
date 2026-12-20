@@ -6,6 +6,7 @@ using StockSim.Core.Market;
 using StockSim.Core.News;
 using StockSim.Data;
 using StockSim.Runtime.Session;
+using StockSim.Runtime.Workstation.Graph;
 using StockSim.Runtime.Workstation.Views;
 using TMPro;
 using UnityEditor;
@@ -248,26 +249,18 @@ namespace StockSim.Editor
             // Tab 1: Companies
             CompaniesTabView companiesTab = BuildCompaniesTab(body.transform);
 
-            // Tab 2: Trading Placeholder
-            PlaceholderTabView tradingTab = BuildPlaceholderTab(
-                body.transform,
-                "TradingTabPlaceholder",
-                "Trading  -  Phase 2B",
-                "Live intraday price graph, timeline controls, and Buy / Sell order ticket will be connected here.",
-                trackSelected: true);
+            // Tab 2: Trading (Phase 2B full)
+            TradingTabView tradingTab = BuildTradingTab(body.transform);
 
-            // Tab 3: Portfolio Placeholder
-            PlaceholderTabView portfolioTab = BuildPlaceholderTab(
-                body.transform,
-                "PortfolioTabPlaceholder",
-                "Portfolio  -  Phase 2B",
-                "Active positions, cost basis, unrealized P/L, and Safe-tier monthly dividend summary will be connected here.",
-                trackSelected: false);
+            // Tab 3: Portfolio (Phase 2B full)
+            PortfolioTabView portfolioTab = BuildPortfolioTab(body.transform);
 
             // Tab 4: Today's News
             TodaysNewsTabView newsTab = BuildTodaysNewsTab(body.transform);
 
-            // Breaking News Toast Overlay (bottom-right above footer)
+            // Modals & Breaking News Toast Overlay
+            CompanyInfoModalView infoModal = BuildCompanyInfoModal(root.transform);
+            TradeModalView tradeModal = BuildTradeModal(root.transform);
             BreakingNewsToastView toastView = BuildBreakingToast(root.transform);
 
             // Wire InvestorProMonitorController serialized fields
@@ -276,15 +269,19 @@ namespace StockSim.Editor
             so.FindProperty("headerView").objectReferenceValue = headerView;
             so.FindProperty("footerView").objectReferenceValue = footerView;
             so.FindProperty("companiesTab").objectReferenceValue = companiesTab;
-            so.FindProperty("tradingPlaceholder").objectReferenceValue = tradingTab;
-            so.FindProperty("portfolioPlaceholder").objectReferenceValue = portfolioTab;
+            so.FindProperty("tradingTab").objectReferenceValue = tradingTab;
+            so.FindProperty("portfolioTab").objectReferenceValue = portfolioTab;
             so.FindProperty("todaysNewsTab").objectReferenceValue = newsTab;
+            so.FindProperty("companyInfoModal").objectReferenceValue = infoModal;
+            so.FindProperty("tradeModal").objectReferenceValue = tradeModal;
             so.FindProperty("breakingToast").objectReferenceValue = toastView;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             tradingTab.gameObject.SetActive(false);
             portfolioTab.gameObject.SetActive(false);
             newsTab.gameObject.SetActive(false);
+            infoModal.gameObject.SetActive(false);
+            tradeModal.gameObject.SetActive(false);
             toastView.gameObject.SetActive(false);
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -597,14 +594,15 @@ namespace StockSim.Editor
             searchRt.anchorMax = new Vector2(1f, 1f);
             searchRt.pivot = new Vector2(0f, 1f);
             searchRt.anchoredPosition = new Vector2(16f, -12f);
-            searchRt.sizeDelta = new Vector2(-310f, 42f);
+            searchRt.sizeDelta = new Vector2(-395f, 42f);
 
-            TMP_Text countLabel = CreateText("MatchCount", filterCard.transform, "Showing 50 of 50 companies", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            TMP_Text countLabel = CreateText("MatchCount", filterCard.transform, "Showing 50 of 50 companies  (by Market Cap)", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
             countLabel.rectTransform.anchorMin = new Vector2(1f, 1f);
             countLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
             countLabel.rectTransform.pivot = new Vector2(1f, 1f);
             countLabel.rectTransform.anchoredPosition = new Vector2(-18f, -12f);
-            countLabel.rectTransform.sizeDelta = new Vector2(265f, 42f);
+            countLabel.rectTransform.sizeDelta = new Vector2(360f, 42f);
+            countLabel.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Sector Chips Row (bottom inside filter card: All + 10 sectors)
             GameObject chipsRow = CreateRect("SectorChipsRow", filterCard.transform);
@@ -669,9 +667,9 @@ namespace StockSim.Editor
             StretchFull(tableBorder.rectTransform);
             tableBorder.raycastTarget = false;
 
-            // Column Header (44px)
-            float[] colWidths = { 430f, 110f, 220f, 140f, 150f, 175f, 165f, 175f, 165f }; // sum = 1730px + spacing/padding fits nicely in 1852px
-            string[] colNames = { "Company Name", "Ticker", "Sector", "Risk Tier", "Cap Size", "Live Price", "Day %", "Monthly Div.", "Action" };
+            // Column Header (44px) — sum = 1700px + 8*12=96 + 40 padding = 1836px
+            float[] colWidths = { 480f, 95f, 195f, 125f, 130f, 155f, 145f, 155f, 220f };
+            string[] colNames = { "Company Name", "Ticker", "Sector", "Risk Tier", "Market Cap", "Live Price", "Day %", "Monthly Div.", "Actions" };
             TextAlignmentOptions[] colAligns =
             {
                 TextAlignmentOptions.MidlineLeft,
@@ -850,14 +848,22 @@ namespace StockSim.Editor
             TMP_Text divTxt = CreateText("Dividend", rowGo.transform, "$0.50/mo", 16f, FontStyles.Normal, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineRight);
             divTxt.rectTransform.sizeDelta = new Vector2(colWidths[7], 44f);
 
-            // Action cell with Trade button
+            // Action cell with Info + Trade buttons
             GameObject actCell = CreateRect("ActionCell", rowGo.transform);
             actCell.GetComponent<RectTransform>().sizeDelta = new Vector2(colWidths[8], 44f);
-            Button tradeBtn = CreateCompactButton("TradeBtn", actCell.transform, "Trade", 112f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 16f, out _, out _);
-            RectTransform tRt = tradeBtn.GetComponent<RectTransform>();
-            tRt.anchorMin = new Vector2(0.5f, 0.5f);
-            tRt.anchorMax = new Vector2(0.5f, 0.5f);
-            tRt.sizeDelta = new Vector2(112f, 34f);
+            var actHlg = actCell.AddComponent<HorizontalLayoutGroup>();
+            actHlg.spacing = 10f;
+            actHlg.childAlignment = TextAnchor.MiddleCenter;
+            actHlg.childControlWidth = false;
+            actHlg.childControlHeight = false;
+            actHlg.childForceExpandWidth = false;
+            actHlg.childForceExpandHeight = false;
+
+            Button infoBtn = CreateCompactButton("InfoBtn", actCell.transform, "Info", 86f, InvestorProTheme.InfoBtnBg, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            infoBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(86f, 34f);
+
+            Button tradeBtn = CreateCompactButton("TradeBtn", actCell.transform, "Trade", 98f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            tradeBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(98f, 34f);
 
             var rowView = rowGo.AddComponent<CompanyRowView>();
             var so = new SerializedObject(rowView);
@@ -871,62 +877,947 @@ namespace StockSim.Editor
             so.FindProperty("priceText").objectReferenceValue = priceTxt;
             so.FindProperty("changePctText").objectReferenceValue = changeTxt;
             so.FindProperty("dividendText").objectReferenceValue = divTxt;
+            so.FindProperty("infoButton").objectReferenceValue = infoBtn;
             so.FindProperty("tradeButton").objectReferenceValue = tradeBtn;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return rowView;
         }
 
-        private static PlaceholderTabView BuildPlaceholderTab(Transform parent, string name, string title, string subtitle, bool trackSelected)
+        private static TradingTabView BuildTradingTab(Transform parent)
         {
-            GameObject go = CreateRect(name, parent);
+            GameObject go = CreateRect("TradingTab", parent);
             StretchFull(go.GetComponent<RectTransform>());
-            var view = go.AddComponent<PlaceholderTabView>();
+            var view = go.AddComponent<TradingTabView>();
 
-            Image card = CreateRoundedImage("PlaceholderCard", go.transform, InvestorProTheme.CardSlate, _cardSprite);
+            // 1. Company Header Card (top, 118px)
+            Image headerCard = CreateRoundedImage("TradingHeaderCard", go.transform, InvestorProTheme.CardSlate, _cardSprite);
+            RectTransform hcRt = headerCard.rectTransform;
+            hcRt.anchorMin = new Vector2(0f, 1f);
+            hcRt.anchorMax = new Vector2(1f, 1f);
+            hcRt.pivot = new Vector2(0.5f, 1f);
+            hcRt.sizeDelta = new Vector2(0f, 118f);
+            Image hcBorder = CreateRoundedImage("Border", headerCard.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(hcBorder.rectTransform);
+            hcBorder.raycastTarget = false;
+
+            TMP_Text nameTxt = CreateText("CompanyName", headerCard.transform, "Company Name", 34f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            nameTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
+            nameTxt.rectTransform.anchorMax = new Vector2(0.58f, 1f);
+            nameTxt.rectTransform.pivot = new Vector2(0f, 1f);
+            nameTxt.rectTransform.anchoredPosition = new Vector2(28f, -16f);
+            nameTxt.rectTransform.sizeDelta = new Vector2(-28f, 44f);
+            nameTxt.textWrappingMode = TextWrappingModes.NoWrap;
+            nameTxt.overflowMode = TextOverflowModes.Ellipsis;
+
+            TMP_Text tickerSector = CreateText("TickerSector", headerCard.transform, "TCKR | Technology | $1.00T", 18f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            tickerSector.rectTransform.anchorMin = new Vector2(0f, 0f);
+            tickerSector.rectTransform.anchorMax = new Vector2(0.58f, 0f);
+            tickerSector.rectTransform.pivot = new Vector2(0f, 0f);
+            tickerSector.rectTransform.anchoredPosition = new Vector2(28f, 16f);
+            tickerSector.rectTransform.sizeDelta = new Vector2(-28f, 34f);
+
+            Image riskBadge = CreateRoundedImage("RiskBadge", headerCard.transform, InvestorProTheme.BadgeSafeBg, _pillSprite);
+            riskBadge.rectTransform.anchorMin = new Vector2(0.46f, 0.5f);
+            riskBadge.rectTransform.anchorMax = new Vector2(0.46f, 0.5f);
+            riskBadge.rectTransform.pivot = new Vector2(0f, 0.5f);
+            riskBadge.rectTransform.anchoredPosition = new Vector2(0f, 16f);
+            riskBadge.rectTransform.sizeDelta = new Vector2(104f, 32f);
+            TMP_Text riskTxt = CreateText("Text", riskBadge.transform, "Safe", 15f, FontStyles.Bold, InvestorProTheme.BadgeSafeText, TextAlignmentOptions.Center);
+            StretchFull(riskTxt.rectTransform);
+
+            TMP_Text divBadge = CreateText("DividendBadge", headerCard.transform, "$0.50 / mo div", 16f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
+            divBadge.rectTransform.anchorMin = new Vector2(0.46f, 0.5f);
+            divBadge.rectTransform.anchorMax = new Vector2(0.46f, 0.5f);
+            divBadge.rectTransform.pivot = new Vector2(0f, 0.5f);
+            divBadge.rectTransform.anchoredPosition = new Vector2(118f, 16f);
+            divBadge.rectTransform.sizeDelta = new Vector2(180f, 30f);
+
+            TMP_Text livePrice = CreateText("LivePrice", headerCard.transform, "$100.00", 38f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
+            livePrice.rectTransform.anchorMin = new Vector2(1f, 1f);
+            livePrice.rectTransform.anchorMax = new Vector2(1f, 1f);
+            livePrice.rectTransform.pivot = new Vector2(1f, 1f);
+            livePrice.rectTransform.anchoredPosition = new Vector2(-210f, -14f);
+            livePrice.rectTransform.sizeDelta = new Vector2(260f, 46f);
+
+            TMP_Text dayChange = CreateText("DayChange", headerCard.transform, "+$0.00 (0.00%)", 19f, FontStyles.Bold, InvestorProTheme.NeutralSlate, TextAlignmentOptions.MidlineRight);
+            dayChange.rectTransform.anchorMin = new Vector2(1f, 0f);
+            dayChange.rectTransform.anchorMax = new Vector2(1f, 0f);
+            dayChange.rectTransform.pivot = new Vector2(1f, 0f);
+            dayChange.rectTransform.anchoredPosition = new Vector2(-210f, 16f);
+            dayChange.rectTransform.sizeDelta = new Vector2(290f, 34f);
+
+            TMP_Text openPrice = CreateText("OpenPrice", headerCard.transform, "Open: $100.00", 17f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            openPrice.rectTransform.anchorMin = new Vector2(1f, 0f);
+            openPrice.rectTransform.anchorMax = new Vector2(1f, 0f);
+            openPrice.rectTransform.pivot = new Vector2(1f, 0f);
+            openPrice.rectTransform.anchoredPosition = new Vector2(-470f, 16f);
+            openPrice.rectTransform.sizeDelta = new Vector2(210f, 34f);
+
+            Button infoBtn = CreateCompactButton("CompanyInfoBtn", headerCard.transform, "Company Info", 160f, InvestorProTheme.InfoBtnBg, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            RectTransform infoRt = infoBtn.GetComponent<RectTransform>();
+            infoRt.anchorMin = new Vector2(1f, 0.5f);
+            infoRt.anchorMax = new Vector2(1f, 0.5f);
+            infoRt.pivot = new Vector2(1f, 0.5f);
+            infoRt.anchoredPosition = new Vector2(-24f, 0f);
+            infoRt.sizeDelta = new Vector2(160f, 48f);
+
+            // 2. Your Position Strip (56px below header)
+            Image posCard = CreateRoundedImage("PositionStrip", go.transform, InvestorProTheme.BarNavy, _cardSprite);
+            RectTransform posRt = posCard.rectTransform;
+            posRt.anchorMin = new Vector2(0f, 1f);
+            posRt.anchorMax = new Vector2(1f, 1f);
+            posRt.pivot = new Vector2(0.5f, 1f);
+            posRt.anchoredPosition = new Vector2(0f, -128f);
+            posRt.sizeDelta = new Vector2(0f, 56f);
+            Image posBorder = CreateRoundedImage("Border", posCard.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(posBorder.rectTransform);
+            posBorder.raycastTarget = false;
+
+            TMP_Text posLabel = CreateText("PosTitle", posCard.transform, "YOUR POSITION", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            posLabel.rectTransform.anchorMin = new Vector2(0f, 0f);
+            posLabel.rectTransform.anchorMax = new Vector2(0f, 1f);
+            posLabel.rectTransform.pivot = new Vector2(0f, 0.5f);
+            posLabel.rectTransform.anchoredPosition = new Vector2(28f, 0f);
+            posLabel.rectTransform.sizeDelta = new Vector2(160f, 0f);
+
+            GameObject posEmpty = CreateRect("PositionEmpty", posCard.transform);
+            StretchFull(posEmpty.GetComponent<RectTransform>());
+            posEmpty.GetComponent<RectTransform>().offsetMin = new Vector2(200f, 0f);
+            TMP_Text posEmptyTxt = CreateText("Text", posEmpty.transform, "No shares owned  -  Use Buy Shares below during market hours (10:00 AM - 4:00 PM).", 17f, FontStyles.Italic, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            StretchFull(posEmptyTxt.rectTransform);
+
+            GameObject posActive = CreateRect("PositionActive", posCard.transform);
+            StretchFull(posActive.GetComponent<RectTransform>());
+            posActive.GetComponent<RectTransform>().offsetMin = new Vector2(200f, 0f);
+            var posHlg = posActive.AddComponent<HorizontalLayoutGroup>();
+            posHlg.spacing = 48f;
+            posHlg.childAlignment = TextAnchor.MiddleLeft;
+            posHlg.childControlWidth = false;
+            posHlg.childControlHeight = true;
+            posHlg.childForceExpandWidth = false;
+
+            TMP_Text posShares = CreateInlineKpi("Shares", posActive.transform, "Shares:", "0", 200f, InvestorProTheme.TextPrimary);
+            TMP_Text posAvg = CreateInlineKpi("AvgCost", posActive.transform, "Avg Cost:", "$0.00", 250f, InvestorProTheme.TextPrimary);
+            TMP_Text posMktVal = CreateInlineKpi("MarketVal", posActive.transform, "Market Value:", "$0.00", 290f, InvestorProTheme.TextPrimary);
+            TMP_Text posPnl = CreateInlineKpi("UnrealizedPnL", posActive.transform, "Unrealized P/L:", "$0.00 (0.00%)", 390f, InvestorProTheme.NeutralSlate);
+            posActive.SetActive(false);
+
+            // 3. Intraday Chart Card (stretches between position strip & bottom action bar)
+            Image chartCard = CreateRoundedImage("IntradayChartCard", go.transform, InvestorProTheme.CardSlate, _cardSprite);
+            RectTransform ccRt = chartCard.rectTransform;
+            ccRt.anchorMin = Vector2.zero;
+            ccRt.anchorMax = Vector2.one;
+            ccRt.offsetMin = new Vector2(0f, 88f);
+            ccRt.offsetMax = new Vector2(0f, -196f);
+            Image ccBorder = CreateRoundedImage("Border", chartCard.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(ccBorder.rectTransform);
+            ccBorder.raycastTarget = false;
+
+            TMP_Text chartTitle = CreateText("ChartTitle", chartCard.transform, "Intraday Price Chart  (10:00 AM - 4:00 PM)", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            chartTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            chartTitle.rectTransform.anchorMax = new Vector2(0.55f, 1f);
+            chartTitle.rectTransform.pivot = new Vector2(0f, 1f);
+            chartTitle.rectTransform.anchoredPosition = new Vector2(28f, -14f);
+            chartTitle.rectTransform.sizeDelta = new Vector2(0f, 32f);
+
+            TMP_Text chartRef = CreateText("ChartRefLabel", chartCard.transform, "Ref (Open): $100.00", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            chartRef.rectTransform.anchorMin = new Vector2(0.55f, 1f);
+            chartRef.rectTransform.anchorMax = new Vector2(1f, 1f);
+            chartRef.rectTransform.pivot = new Vector2(1f, 1f);
+            chartRef.rectTransform.anchoredPosition = new Vector2(-28f, -14f);
+            chartRef.rectTransform.sizeDelta = new Vector2(0f, 32f);
+
+            DynamicLineGraph intradayGraph = BuildChartSurface(chartCard.transform, isIntraday: true, topInset: 54f, bottomInset: 44f);
+
+            // 4. Bottom Action Bar (76px)
+            Image actionBar = CreateRoundedImage("TradingActionBar", go.transform, InvestorProTheme.CardSlate, _cardSprite);
+            RectTransform abRt = actionBar.rectTransform;
+            abRt.anchorMin = new Vector2(0f, 0f);
+            abRt.anchorMax = new Vector2(1f, 0f);
+            abRt.pivot = new Vector2(0.5f, 0f);
+            abRt.sizeDelta = new Vector2(0f, 76f);
+            Image abBorder = CreateRoundedImage("Border", actionBar.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(abBorder.rectTransform);
+            abBorder.raycastTarget = false;
+
+            TMP_Text mktHint = CreateText("MarketStatusHint", actionBar.transform, "Market Opens at 10:00 AM", 19f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineLeft);
+            mktHint.rectTransform.anchorMin = new Vector2(0f, 0f);
+            mktHint.rectTransform.anchorMax = new Vector2(0.60f, 1f);
+            mktHint.rectTransform.offsetMin = new Vector2(28f, 0f);
+            mktHint.rectTransform.offsetMax = Vector2.zero;
+
+            Button buyBtn = CreateCompactButton("BuySharesBtn", actionBar.transform, "Buy Shares", 230f, InvestorProTheme.BuyGreenBg, InvestorProTheme.TextPrimary, 20f, out _, out _);
+            RectTransform buyRt = buyBtn.GetComponent<RectTransform>();
+            buyRt.anchorMin = new Vector2(1f, 0.5f);
+            buyRt.anchorMax = new Vector2(1f, 0.5f);
+            buyRt.pivot = new Vector2(1f, 0.5f);
+            buyRt.anchoredPosition = new Vector2(-274f, 0f);
+            buyRt.sizeDelta = new Vector2(230f, 50f);
+            var buyCg = buyBtn.gameObject.AddComponent<CanvasGroup>();
+
+            Button sellBtn = CreateCompactButton("SellSharesBtn", actionBar.transform, "Sell Shares", 230f, InvestorProTheme.SellRedBg, InvestorProTheme.TextPrimary, 20f, out _, out _);
+            RectTransform sellRt = sellBtn.GetComponent<RectTransform>();
+            sellRt.anchorMin = new Vector2(1f, 0.5f);
+            sellRt.anchorMax = new Vector2(1f, 0.5f);
+            sellRt.pivot = new Vector2(1f, 0.5f);
+            sellRt.anchoredPosition = new Vector2(-28f, 0f);
+            sellRt.sizeDelta = new Vector2(230f, 50f);
+            var sellCg = sellBtn.gameObject.AddComponent<CanvasGroup>();
+
+            var so = new SerializedObject(view);
+            so.FindProperty("companyNameText").objectReferenceValue = nameTxt;
+            so.FindProperty("tickerSectorText").objectReferenceValue = tickerSector;
+            so.FindProperty("riskBadgeImage").objectReferenceValue = riskBadge;
+            so.FindProperty("riskBadgeText").objectReferenceValue = riskTxt;
+            so.FindProperty("dividendBadgeText").objectReferenceValue = divBadge;
+            so.FindProperty("livePriceText").objectReferenceValue = livePrice;
+            so.FindProperty("openPriceText").objectReferenceValue = openPrice;
+            so.FindProperty("dayChangeText").objectReferenceValue = dayChange;
+            so.FindProperty("companyInfoButton").objectReferenceValue = infoBtn;
+            so.FindProperty("positionEmptyState").objectReferenceValue = posEmpty;
+            so.FindProperty("positionActiveState").objectReferenceValue = posActive;
+            so.FindProperty("posSharesText").objectReferenceValue = posShares;
+            so.FindProperty("posAvgCostText").objectReferenceValue = posAvg;
+            so.FindProperty("posMarketValueText").objectReferenceValue = posMktVal;
+            so.FindProperty("posUnrealizedPnLText").objectReferenceValue = posPnl;
+            so.FindProperty("chartRefLabel").objectReferenceValue = chartRef;
+            so.FindProperty("intradayGraph").objectReferenceValue = intradayGraph;
+            so.FindProperty("marketStatusHintText").objectReferenceValue = mktHint;
+            so.FindProperty("buyButton").objectReferenceValue = buyBtn;
+            so.FindProperty("buyCanvasGroup").objectReferenceValue = buyCg;
+            so.FindProperty("sellButton").objectReferenceValue = sellBtn;
+            so.FindProperty("sellCanvasGroup").objectReferenceValue = sellCg;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return view;
+        }
+
+        private static PortfolioTabView BuildPortfolioTab(Transform parent)
+        {
+            GameObject go = CreateRect("PortfolioTab", parent);
+            StretchFull(go.GetComponent<RectTransform>());
+            var view = go.AddComponent<PortfolioTabView>();
+
+            // Top KPI Strip (5 cards, 108px height)
+            GameObject kpiStrip = CreateRect("KpiStrip", go.transform);
+            RectTransform ksRt = kpiStrip.GetComponent<RectTransform>();
+            ksRt.anchorMin = new Vector2(0f, 1f);
+            ksRt.anchorMax = new Vector2(1f, 1f);
+            ksRt.pivot = new Vector2(0.5f, 1f);
+            ksRt.sizeDelta = new Vector2(0f, 106f);
+            var kpiHlg = kpiStrip.AddComponent<HorizontalLayoutGroup>();
+            kpiHlg.spacing = 16f;
+            kpiHlg.childControlWidth = true;
+            kpiHlg.childControlHeight = true;
+            kpiHlg.childForceExpandWidth = true;
+            kpiHlg.childForceExpandHeight = true;
+
+            TMP_Text cashKpi = CreateKpiCard("CashCard", kpiStrip.transform, "AVAILABLE CASH", "$5,000.00", InvestorProTheme.WarningAmber);
+            TMP_Text investedKpi = CreateKpiCard("InvestedCard", kpiStrip.transform, "TOTAL INVESTED", "$0.00", InvestorProTheme.TextPrimary);
+            TMP_Text pvKpi = CreateKpiCard("PortfolioValCard", kpiStrip.transform, "PORTFOLIO VALUE", "$0.00", InvestorProTheme.AccentCyanBright);
+            TMP_Text pnlKpi = CreateKpiCard("UnrealizedCard", kpiStrip.transform, "UNREALIZED P/L", "$0.00 (0.00%)", InvestorProTheme.NeutralSlate);
+            TMP_Text divKpi = CreateKpiCard("EstDivCard", kpiStrip.transform, "EST. MONTHLY DIVIDENDS", "$0.00/mo", InvestorProTheme.TextSubtle);
+
+            // Table Card
+            Image tableCard = CreateRoundedImage("HoldingsTableCard", go.transform, InvestorProTheme.CardSlate, _cardSprite);
+            RectTransform tRt = tableCard.rectTransform;
+            tRt.anchorMin = Vector2.zero;
+            tRt.anchorMax = Vector2.one;
+            tRt.offsetMin = Vector2.zero;
+            tRt.offsetMax = new Vector2(0f, -122f);
+            Image tBorder = CreateRoundedImage("Border", tableCard.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(tBorder.rectTransform);
+            tBorder.raycastTarget = false;
+
+            float[] colWidths = { 460f, 130f, 110f, 150f, 150f, 175f, 290f, 235f }; // sum = 1700 + 7*12 + 40 = 1824
+            string[] colNames = { "Company & Ticker", "Risk Tier", "Shares", "Avg Cost", "Live Price", "Market Value", "Unrealized P/L", "Actions" };
+            TextAlignmentOptions[] colAligns =
+            {
+                TextAlignmentOptions.MidlineLeft,
+                TextAlignmentOptions.Center,
+                TextAlignmentOptions.MidlineRight,
+                TextAlignmentOptions.MidlineRight,
+                TextAlignmentOptions.MidlineRight,
+                TextAlignmentOptions.MidlineRight,
+                TextAlignmentOptions.MidlineRight,
+                TextAlignmentOptions.Center
+            };
+
+            GameObject colHeader = CreateRect("ColumnHeader", tableCard.transform);
+            RectTransform chRt = colHeader.GetComponent<RectTransform>();
+            chRt.anchorMin = new Vector2(0f, 1f);
+            chRt.anchorMax = new Vector2(1f, 1f);
+            chRt.pivot = new Vector2(0.5f, 1f);
+            chRt.anchoredPosition = new Vector2(-8f, -4f);
+            chRt.sizeDelta = new Vector2(-24f, 44f);
+            colHeader.AddComponent<Image>().color = InvestorProTheme.BarNavy;
+            var chHlg = colHeader.AddComponent<HorizontalLayoutGroup>();
+            chHlg.padding = new RectOffset(20, 20, 0, 0);
+            chHlg.spacing = 12f;
+            chHlg.childControlWidth = false;
+            chHlg.childControlHeight = true;
+            chHlg.childForceExpandWidth = false;
+            chHlg.childForceExpandHeight = true;
+            for (int i = 0; i < colNames.Length; i++)
+            {
+                TMP_Text hTxt = CreateText($"Col_{colNames[i]}", colHeader.transform, colNames[i], 15f, FontStyles.Bold, InvestorProTheme.TextMuted, colAligns[i]);
+                hTxt.rectTransform.sizeDelta = new Vector2(colWidths[i], 44f);
+            }
+
+            // ScrollRect
+            GameObject scrollGo = CreateRect("HoldingsScrollView", tableCard.transform);
+            RectTransform scrollRt = scrollGo.GetComponent<RectTransform>();
+            scrollRt.anchorMin = Vector2.zero;
+            scrollRt.anchorMax = Vector2.one;
+            scrollRt.offsetMin = new Vector2(6f, 8f);
+            scrollRt.offsetMax = new Vector2(-6f, -50f);
+            var scroll = scrollGo.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 36f;
+
+            GameObject viewport = CreateRect("Viewport", scrollGo.transform);
+            RectTransform vpRt = viewport.GetComponent<RectTransform>();
+            StretchFull(vpRt);
+            vpRt.offsetMax = new Vector2(-18f, 0f);
+            viewport.AddComponent<RectMask2D>();
+            scroll.viewport = vpRt;
+
+            GameObject content = CreateRect("Content", viewport.transform);
+            RectTransform cRt = content.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f);
+            cRt.sizeDelta = Vector2.zero;
+            var vlg = content.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 2f;
+            vlg.padding = new RectOffset(4, 4, 4, 4);
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = cRt;
+
+            HoldingRowView rowTpl = BuildHoldingRowTemplate(content.transform, colWidths);
+            rowTpl.gameObject.SetActive(false);
+
+            // Empty State Panel (shown when 0 holdings)
+            Image emptyCard = CreateRoundedImage("EmptyStatePanel", go.transform, InvestorProTheme.CardSlate, _cardSprite);
+            RectTransform eRt = emptyCard.rectTransform;
+            eRt.anchorMin = Vector2.zero;
+            eRt.anchorMax = Vector2.one;
+            eRt.offsetMin = Vector2.zero;
+            eRt.offsetMax = new Vector2(0f, -122f);
+            Image eBorder = CreateRoundedImage("Border", emptyCard.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(eBorder.rectTransform);
+            eBorder.raycastTarget = false;
+
+            TMP_Text eTitle = CreateText("Title", emptyCard.transform, "Your Portfolio is Empty", 34f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.Center);
+            eTitle.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            eTitle.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            eTitle.rectTransform.anchoredPosition = new Vector2(0f, 48f);
+            eTitle.rectTransform.sizeDelta = new Vector2(-100f, 48f);
+
+            TMP_Text eSub = CreateText("Subtitle", emptyCard.transform, "You don't own any shares yet. Browse the 50 companies in the market to start building your portfolio.", 20f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
+            eSub.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            eSub.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            eSub.rectTransform.anchoredPosition = new Vector2(0f, -6f);
+            eSub.rectTransform.sizeDelta = new Vector2(-200f, 56f);
+
+            Button browseBtn = CreateCompactButton("BrowseCompaniesBtn", emptyCard.transform, "Browse Companies", 240f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 19f, out _, out _);
+            RectTransform bRt = browseBtn.GetComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0.5f, 0.5f);
+            bRt.anchorMax = new Vector2(0.5f, 0.5f);
+            bRt.anchoredPosition = new Vector2(0f, -76f);
+            bRt.sizeDelta = new Vector2(240f, 48f);
+
+            var so = new SerializedObject(view);
+            so.FindProperty("cashKpiText").objectReferenceValue = cashKpi;
+            so.FindProperty("investedKpiText").objectReferenceValue = investedKpi;
+            so.FindProperty("portfolioValueKpiText").objectReferenceValue = pvKpi;
+            so.FindProperty("unrealizedPnLKpiText").objectReferenceValue = pnlKpi;
+            so.FindProperty("estDividendsKpiText").objectReferenceValue = divKpi;
+            so.FindProperty("tableContainer").objectReferenceValue = tableCard.gameObject;
+            so.FindProperty("rowsContainer").objectReferenceValue = content.transform;
+            so.FindProperty("rowTemplate").objectReferenceValue = rowTpl;
+            so.FindProperty("emptyStatePanel").objectReferenceValue = emptyCard.gameObject;
+            so.FindProperty("browseCompaniesButton").objectReferenceValue = browseBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return view;
+        }
+
+        private static HoldingRowView BuildHoldingRowTemplate(Transform parent, float[] colWidths)
+        {
+            GameObject rowGo = CreateRect("HoldingRowTemplate", parent);
+            Image rowBg = rowGo.AddComponent<Image>();
+            rowBg.color = InvestorProTheme.CardRowEven;
+            var le = rowGo.AddComponent<LayoutElement>();
+            le.preferredHeight = 56f;
+            le.minHeight = 56f;
+
+            var hlg = rowGo.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(20, 20, 0, 0);
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            TMP_Text nameTicker = CreateText("NameTicker", rowGo.transform, "Company (TCKR)", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            nameTicker.rectTransform.sizeDelta = new Vector2(colWidths[0], 46f);
+            nameTicker.richText = true;
+            nameTicker.textWrappingMode = TextWrappingModes.NoWrap;
+            nameTicker.overflowMode = TextOverflowModes.Ellipsis;
+
+            GameObject riskCell = CreateRect("RiskCell", rowGo.transform);
+            riskCell.GetComponent<RectTransform>().sizeDelta = new Vector2(colWidths[1], 46f);
+            Image riskBadge = CreateRoundedImage("Badge", riskCell.transform, InvestorProTheme.BadgeSafeBg, _pillSprite);
+            riskBadge.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            riskBadge.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            riskBadge.rectTransform.sizeDelta = new Vector2(96f, 30f);
+            TMP_Text riskTxt = CreateText("Text", riskBadge.transform, "Safe", 15f, FontStyles.Bold, InvestorProTheme.BadgeSafeText, TextAlignmentOptions.Center);
+            StretchFull(riskTxt.rectTransform);
+
+            TMP_Text shares = CreateText("Shares", rowGo.transform, "0", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
+            shares.rectTransform.sizeDelta = new Vector2(colWidths[2], 46f);
+
+            TMP_Text avgCost = CreateText("AvgCost", rowGo.transform, "$0.00", 17f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            avgCost.rectTransform.sizeDelta = new Vector2(colWidths[3], 46f);
+
+            TMP_Text livePx = CreateText("LivePrice", rowGo.transform, "$0.00", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
+            livePx.rectTransform.sizeDelta = new Vector2(colWidths[4], 46f);
+
+            TMP_Text mktVal = CreateText("MarketValue", rowGo.transform, "$0.00", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineRight);
+            mktVal.rectTransform.sizeDelta = new Vector2(colWidths[5], 46f);
+
+            TMP_Text pnl = CreateText("UnrealizedPnL", rowGo.transform, "$0.00 (0.00%)", 17f, FontStyles.Bold, InvestorProTheme.NeutralSlate, TextAlignmentOptions.MidlineRight);
+            pnl.rectTransform.sizeDelta = new Vector2(colWidths[6], 46f);
+
+            GameObject actCell = CreateRect("ActionCell", rowGo.transform);
+            actCell.GetComponent<RectTransform>().sizeDelta = new Vector2(colWidths[7], 46f);
+            var actHlg = actCell.AddComponent<HorizontalLayoutGroup>();
+            actHlg.spacing = 10f;
+            actHlg.childAlignment = TextAnchor.MiddleCenter;
+            actHlg.childControlWidth = false;
+            actHlg.childControlHeight = false;
+
+            Button tradeBtn = CreateCompactButton("TradeBtn", actCell.transform, "Trade", 92f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            tradeBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(92f, 34f);
+
+            Button sellBtn = CreateCompactButton("SellBtn", actCell.transform, "Sell", 88f, InvestorProTheme.SellRedBg, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            sellBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(88f, 34f);
+            var sellCg = sellBtn.gameObject.AddComponent<CanvasGroup>();
+
+            var rowView = rowGo.AddComponent<HoldingRowView>();
+            var so = new SerializedObject(rowView);
+            so.FindProperty("backgroundImage").objectReferenceValue = rowBg;
+            so.FindProperty("nameTickerText").objectReferenceValue = nameTicker;
+            so.FindProperty("riskBadgeImage").objectReferenceValue = riskBadge;
+            so.FindProperty("riskBadgeText").objectReferenceValue = riskTxt;
+            so.FindProperty("sharesText").objectReferenceValue = shares;
+            so.FindProperty("avgCostText").objectReferenceValue = avgCost;
+            so.FindProperty("livePriceText").objectReferenceValue = livePx;
+            so.FindProperty("marketValueText").objectReferenceValue = mktVal;
+            so.FindProperty("unrealizedPnLText").objectReferenceValue = pnl;
+            so.FindProperty("tradeButton").objectReferenceValue = tradeBtn;
+            so.FindProperty("sellButton").objectReferenceValue = sellBtn;
+            so.FindProperty("sellCanvasGroup").objectReferenceValue = sellCg;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return rowView;
+        }
+
+        private static CompanyInfoModalView BuildCompanyInfoModal(Transform parent)
+        {
+            GameObject modalGo = CreateRect("CompanyInfoModal", parent);
+            StretchFull(modalGo.GetComponent<RectTransform>());
+            var view = modalGo.AddComponent<CompanyInfoModalView>();
+
+            // Dim Backdrop (clickable to close)
+            Image backdrop = modalGo.AddComponent<Image>();
+            backdrop.color = InvestorProTheme.ModalBackdrop;
+            Button backdropBtn = modalGo.AddComponent<Button>();
+            backdropBtn.targetGraphic = backdrop;
+            backdropBtn.transition = Selectable.Transition.None;
+
+            // Modal Card (1320 x 820)
+            Image card = CreateRoundedImage("Card", modalGo.transform, InvestorProTheme.CardSlate, _cardSprite);
             RectTransform cRt = card.rectTransform;
             cRt.anchorMin = new Vector2(0.5f, 0.5f);
             cRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cRt.sizeDelta = new Vector2(960f, 360f);
+            cRt.sizeDelta = new Vector2(1320f, 820f);
+            Image cBorder = CreateRoundedImage("Border", card.transform, InvestorProTheme.AccentCyanBright, _borderedCardSprite);
+            StretchFull(cBorder.rectTransform);
+            cBorder.raycastTarget = false;
 
+            // Header
+            TMP_Text nameTxt = CreateText("CompanyName", card.transform, "Company Name", 34f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            nameTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
+            nameTxt.rectTransform.anchorMax = new Vector2(0.75f, 1f);
+            nameTxt.rectTransform.pivot = new Vector2(0f, 1f);
+            nameTxt.rectTransform.anchoredPosition = new Vector2(36f, -24f);
+            nameTxt.rectTransform.sizeDelta = new Vector2(0f, 44f);
+
+            TMP_Text tickerSector = CreateText("TickerSector", card.transform, "TCKR | Sector", 18f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            tickerSector.rectTransform.anchorMin = new Vector2(0f, 1f);
+            tickerSector.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            tickerSector.rectTransform.pivot = new Vector2(0f, 1f);
+            tickerSector.rectTransform.anchoredPosition = new Vector2(36f, -72f);
+            tickerSector.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            Image riskBadge = CreateRoundedImage("RiskBadge", card.transform, InvestorProTheme.BadgeSafeBg, _pillSprite);
+            riskBadge.rectTransform.anchorMin = new Vector2(0f, 1f);
+            riskBadge.rectTransform.anchorMax = new Vector2(0f, 1f);
+            riskBadge.rectTransform.pivot = new Vector2(0f, 1f);
+            riskBadge.rectTransform.anchoredPosition = new Vector2(36f, -108f);
+            riskBadge.rectTransform.sizeDelta = new Vector2(106f, 30f);
+            TMP_Text riskTxt = CreateText("Text", riskBadge.transform, "Safe", 15f, FontStyles.Bold, InvestorProTheme.BadgeSafeText, TextAlignmentOptions.Center);
+            StretchFull(riskTxt.rectTransform);
+
+            Button closeBtn = CreateCompactButton("CloseBtn", card.transform, "X", 44f, InvestorProTheme.BarNavy, InvestorProTheme.TextMuted, 20f, out _, out _);
+            RectTransform clRt = closeBtn.GetComponent<RectTransform>();
+            clRt.anchorMin = new Vector2(1f, 1f);
+            clRt.anchorMax = new Vector2(1f, 1f);
+            clRt.pivot = new Vector2(1f, 1f);
+            clRt.anchoredPosition = new Vector2(-24f, -24f);
+            clRt.sizeDelta = new Vector2(44f, 44f);
+
+            // Description
+            TMP_Text descTxt = CreateText("Description", card.transform, "Business description.", 19f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.TopLeft);
+            descTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
+            descTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            descTxt.rectTransform.pivot = new Vector2(0.5f, 1f);
+            descTxt.rectTransform.anchoredPosition = new Vector2(0f, -150f);
+            descTxt.rectTransform.sizeDelta = new Vector2(-72f, 64f);
+            descTxt.lineSpacing = 6f;
+
+            // Profile KPI Tiles (4 cards)
+            GameObject kpis = CreateRect("ProfileKpis", card.transform);
+            RectTransform kRt = kpis.GetComponent<RectTransform>();
+            kRt.anchorMin = new Vector2(0f, 1f);
+            kRt.anchorMax = new Vector2(1f, 1f);
+            kRt.pivot = new Vector2(0.5f, 1f);
+            kRt.anchoredPosition = new Vector2(0f, -222f);
+            kRt.sizeDelta = new Vector2(-72f, 92f);
+            var kh = kpis.AddComponent<HorizontalLayoutGroup>();
+            kh.spacing = 16f;
+            kh.childControlWidth = true;
+            kh.childControlHeight = true;
+            kh.childForceExpandWidth = true;
+            kh.childForceExpandHeight = true;
+
+            TMP_Text mktCapVal = CreateKpiCard("MarketCapCard", kpis.transform, "MARKET CAP", "$2.85T", InvestorProTheme.TextPrimary);
+            TMP_Text mktCapSize = CreateKpiCard("CapSizeCard", kpis.transform, "CAP SIZE", "Large Cap", InvestorProTheme.AccentCyanBright);
+            TMP_Text divVal = CreateKpiCard("DividendCard", kpis.transform, "MONTHLY DIVIDEND", "$1.42 / share", InvestorProTheme.PositiveGreen);
+            TMP_Text livePxCard = CreateKpiCard("LivePriceCard", kpis.transform, "LIVE PRICE", "$284.50", InvestorProTheme.TextPrimary);
+
+            TMP_Text dayChange = CreateText("DayChange", card.transform, "+$0.00 (0.00%)", 18f, FontStyles.Bold, InvestorProTheme.NeutralSlate, TextAlignmentOptions.MidlineRight);
+            dayChange.rectTransform.anchorMin = new Vector2(1f, 1f);
+            dayChange.rectTransform.anchorMax = new Vector2(1f, 1f);
+            dayChange.rectTransform.pivot = new Vector2(1f, 1f);
+            dayChange.rectTransform.anchoredPosition = new Vector2(-88f, -72f);
+            dayChange.rectTransform.sizeDelta = new Vector2(360f, 32f);
+
+            // Lifetime Chart Container
+            Image chartCard = CreateRoundedImage("LifetimeChartCard", card.transform, InvestorProTheme.BarNavy, _cardSprite);
+            RectTransform lccRt = chartCard.rectTransform;
+            lccRt.anchorMin = new Vector2(0f, 0f);
+            lccRt.anchorMax = new Vector2(1f, 1f);
+            lccRt.offsetMin = new Vector2(36f, 84f);
+            lccRt.offsetMax = new Vector2(-36f, -330f);
+
+            TMP_Text lcTitle = CreateText("ChartTitle", chartCard.transform, "Lifetime Daily Closing Price Chart", 17f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            lcTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            lcTitle.rectTransform.anchorMax = new Vector2(0.6f, 1f);
+            lcTitle.rectTransform.pivot = new Vector2(0f, 1f);
+            lcTitle.rectTransform.anchoredPosition = new Vector2(22f, -12f);
+            lcTitle.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            TMP_Text lcRef = CreateText("ChartRefLabel", chartCard.transform, "Ref (Start): $100.00", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            lcRef.rectTransform.anchorMin = new Vector2(0.6f, 1f);
+            lcRef.rectTransform.anchorMax = new Vector2(1f, 1f);
+            lcRef.rectTransform.pivot = new Vector2(1f, 1f);
+            lcRef.rectTransform.anchoredPosition = new Vector2(-22f, -12f);
+            lcRef.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            DynamicLineGraph lifetimeGraph = BuildChartSurface(chartCard.transform, isIntraday: false, topInset: 46f, bottomInset: 40f);
+
+            // Bottom Footer Buttons
+            TMP_Text liveNote = CreateText("LiveNote", card.transform, "Market simulation continues running while this window is open.", 15f, FontStyles.Italic, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            liveNote.rectTransform.anchorMin = new Vector2(0f, 0f);
+            liveNote.rectTransform.anchorMax = new Vector2(0.6f, 0f);
+            liveNote.rectTransform.pivot = new Vector2(0f, 0f);
+            liveNote.rectTransform.anchoredPosition = new Vector2(36f, 20f);
+            liveNote.rectTransform.sizeDelta = new Vector2(0f, 44f);
+
+            Button tradeBtn = CreateCompactButton("TradeBtn", card.transform, "Trade Stock", 180f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 17f, out _, out _);
+            RectTransform trRt = tradeBtn.GetComponent<RectTransform>();
+            trRt.anchorMin = new Vector2(1f, 0f);
+            trRt.anchorMax = new Vector2(1f, 0f);
+            trRt.pivot = new Vector2(1f, 0f);
+            trRt.anchoredPosition = new Vector2(-216f, 20f);
+            trRt.sizeDelta = new Vector2(180f, 46f);
+
+            Button closeBtn2 = CreateCompactButton("CloseBottomBtn", card.transform, "Close", 160f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 17f, out _, out _);
+            RectTransform cb2Rt = closeBtn2.GetComponent<RectTransform>();
+            cb2Rt.anchorMin = new Vector2(1f, 0f);
+            cb2Rt.anchorMax = new Vector2(1f, 0f);
+            cb2Rt.pivot = new Vector2(1f, 0f);
+            cb2Rt.anchoredPosition = new Vector2(-36f, 20f);
+            cb2Rt.sizeDelta = new Vector2(160f, 46f);
+
+            var so = new SerializedObject(view);
+            so.FindProperty("companyNameText").objectReferenceValue = nameTxt;
+            so.FindProperty("tickerSectorText").objectReferenceValue = tickerSector;
+            so.FindProperty("riskBadgeImage").objectReferenceValue = riskBadge;
+            so.FindProperty("riskBadgeText").objectReferenceValue = riskTxt;
+            so.FindProperty("descriptionText").objectReferenceValue = descTxt;
+            so.FindProperty("marketCapValueText").objectReferenceValue = mktCapVal;
+            so.FindProperty("marketCapSizeText").objectReferenceValue = mktCapSize;
+            so.FindProperty("dividendValueText").objectReferenceValue = divVal;
+            so.FindProperty("livePriceText").objectReferenceValue = livePxCard;
+            so.FindProperty("dayChangeText").objectReferenceValue = dayChange;
+            so.FindProperty("chartRefLabel").objectReferenceValue = lcRef;
+            so.FindProperty("lifetimeGraph").objectReferenceValue = lifetimeGraph;
+            so.FindProperty("closeButton").objectReferenceValue = closeBtn2;
+            so.FindProperty("closeHeaderButton").objectReferenceValue = closeBtn;
+            so.FindProperty("backdropButton").objectReferenceValue = backdropBtn;
+            so.FindProperty("tradeButton").objectReferenceValue = tradeBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return view;
+        }
+
+        private static TradeModalView BuildTradeModal(Transform parent)
+        {
+            GameObject modalGo = CreateRect("TradeModal", parent);
+            StretchFull(modalGo.GetComponent<RectTransform>());
+            var view = modalGo.AddComponent<TradeModalView>();
+
+            Image backdrop = modalGo.AddComponent<Image>();
+            backdrop.color = InvestorProTheme.ModalBackdrop;
+            Button backdropBtn = modalGo.AddComponent<Button>();
+            backdropBtn.targetGraphic = backdrop;
+            backdropBtn.transition = Selectable.Transition.None;
+
+            Image card = CreateRoundedImage("Card", modalGo.transform, InvestorProTheme.CardSlate, _cardSprite);
+            RectTransform cRt = card.rectTransform;
+            cRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cRt.sizeDelta = new Vector2(780f, 590f);
+            Image cBorder = CreateRoundedImage("Border", card.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(cBorder.rectTransform);
+            cBorder.raycastTarget = false;
+
+            Image headerAccent = CreateImage("HeaderAccent", card.transform, InvestorProTheme.PositiveGreen, null);
+            headerAccent.rectTransform.anchorMin = new Vector2(0f, 1f);
+            headerAccent.rectTransform.anchorMax = new Vector2(1f, 1f);
+            headerAccent.rectTransform.pivot = new Vector2(0.5f, 1f);
+            headerAccent.rectTransform.sizeDelta = new Vector2(0f, 5f);
+
+            TMP_Text title = CreateText("Title", card.transform, "BUY SHARES", 28f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            title.rectTransform.anchorMin = new Vector2(0f, 1f);
+            title.rectTransform.anchorMax = new Vector2(0.8f, 1f);
+            title.rectTransform.pivot = new Vector2(0f, 1f);
+            title.rectTransform.anchoredPosition = new Vector2(32f, -22f);
+            title.rectTransform.sizeDelta = new Vector2(0f, 38f);
+
+            TMP_Text subtitle = CreateText("CompanySubtitle", card.transform, "Company Name (TCKR)", 19f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            subtitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            subtitle.rectTransform.anchorMax = new Vector2(0.9f, 1f);
+            subtitle.rectTransform.pivot = new Vector2(0f, 1f);
+            subtitle.rectTransform.anchoredPosition = new Vector2(32f, -62f);
+            subtitle.rectTransform.sizeDelta = new Vector2(0f, 30f);
+
+            // Locked Price Box
+            Image lockBox = CreateRoundedImage("LockedPriceBox", card.transform, InvestorProTheme.BarNavy, _cardSprite);
+            lockBox.rectTransform.anchorMin = new Vector2(0f, 1f);
+            lockBox.rectTransform.anchorMax = new Vector2(1f, 1f);
+            lockBox.rectTransform.pivot = new Vector2(0.5f, 1f);
+            lockBox.rectTransform.anchoredPosition = new Vector2(0f, -104f);
+            lockBox.rectTransform.sizeDelta = new Vector2(-64f, 74f);
+
+            TMP_Text lockedTxt = CreateText("LockedPriceText", lockBox.transform, "Locked Price: $100.00", 26f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineLeft);
+            lockedTxt.rectTransform.anchorMin = new Vector2(0f, 0.45f);
+            lockedTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            lockedTxt.rectTransform.offsetMin = new Vector2(22f, 0f);
+            lockedTxt.rectTransform.offsetMax = new Vector2(-22f, -6f);
+
+            TMP_Text liveHint = CreateText("LivePriceHint", lockBox.transform, "Live Market: $100.00 (price locked while open)", 15f, FontStyles.Italic, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            liveHint.rectTransform.anchorMin = new Vector2(0f, 0f);
+            liveHint.rectTransform.anchorMax = new Vector2(1f, 0.45f);
+            liveHint.rectTransform.offsetMin = new Vector2(22f, 6f);
+            liveHint.rectTransform.offsetMax = new Vector2(-22f, 0f);
+
+            // Quantity Row
+            TMP_Text qtyLbl = CreateText("QtyLabel", card.transform, "QUANTITY", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            qtyLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            qtyLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            qtyLbl.rectTransform.pivot = new Vector2(0f, 1f);
+            qtyLbl.rectTransform.anchoredPosition = new Vector2(32f, -196f);
+            qtyLbl.rectTransform.sizeDelta = new Vector2(-64f, 24f);
+
+            GameObject qtyRow = CreateRect("QtyRow", card.transform);
+            RectTransform qrRt = qtyRow.GetComponent<RectTransform>();
+            qrRt.anchorMin = new Vector2(0f, 1f);
+            qrRt.anchorMax = new Vector2(1f, 1f);
+            qrRt.pivot = new Vector2(0.5f, 1f);
+            qrRt.anchoredPosition = new Vector2(0f, -224f);
+            qrRt.sizeDelta = new Vector2(-64f, 52f);
+            var qHlg = qtyRow.AddComponent<HorizontalLayoutGroup>();
+            qHlg.spacing = 10f;
+            qHlg.childControlWidth = false;
+            qHlg.childControlHeight = true;
+            qHlg.childForceExpandWidth = false;
+            qHlg.childForceExpandHeight = true;
+
+            Button minusBtn = CreateCompactButton("MinusBtn", qtyRow.transform, "-", 58f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 26f, out _, out _);
+            TMP_InputField qtyInput = CreateQuantityInput(qtyRow.transform, 190f);
+            Button plusBtn = CreateCompactButton("PlusBtn", qtyRow.transform, "+", 58f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 24f, out _, out _);
+            Button p1 = CreateCompactButton("Preset1", qtyRow.transform, "1", 72f, InvestorProTheme.ChipInactive, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            Button p5 = CreateCompactButton("Preset5", qtyRow.transform, "5", 72f, InvestorProTheme.ChipInactive, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            Button p10 = CreateCompactButton("Preset10", qtyRow.transform, "10", 72f, InvestorProTheme.ChipInactive, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            Button pMax = CreateCompactButton("PresetMax", qtyRow.transform, "Max", 92f, InvestorProTheme.InfoBtnBg, InvestorProTheme.AccentCyanBright, 16f, out _, out _);
+
+            // Summary Box
+            Image sumBox = CreateRoundedImage("SummaryBox", card.transform, InvestorProTheme.BarNavy, _cardSprite);
+            sumBox.rectTransform.anchorMin = new Vector2(0f, 1f);
+            sumBox.rectTransform.anchorMax = new Vector2(1f, 1f);
+            sumBox.rectTransform.pivot = new Vector2(0.5f, 1f);
+            sumBox.rectTransform.anchoredPosition = new Vector2(0f, -296f);
+            sumBox.rectTransform.sizeDelta = new Vector2(-64f, 146f);
+
+            TMP_Text totalLbl = CreateSummaryRow(sumBox.transform, "TotalRow", -18f, "Total Cost:", "$100.00", 22f, FontStyles.Bold, InvestorProTheme.TextPrimary, out TMP_Text totalVal);
+            CreateSummaryRow(sumBox.transform, "CashRow", -62f, "Cash:", "$5,000.00  ->  $4,900.00", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text cashProj);
+            CreateSummaryRow(sumBox.transform, "SharesRow", -102f, "Shares:", "0  ->  1", 19f, FontStyles.Normal, InvestorProTheme.TextPrimary, out TMP_Text sharesProj);
+
+            // Validation Text
+            TMP_Text valTxt = CreateText("ValidationText", card.transform, "$0.00 commission  |  Instant execution", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
+            valTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
+            valTxt.rectTransform.anchorMax = new Vector2(1f, 0f);
+            valTxt.rectTransform.pivot = new Vector2(0.5f, 0f);
+            valTxt.rectTransform.anchoredPosition = new Vector2(0f, 94f);
+            valTxt.rectTransform.sizeDelta = new Vector2(-64f, 40f);
+
+            // Buttons
+            Button cancelBtn = CreateCompactButton("CancelBtn", card.transform, "Cancel", 220f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 19f, out _, out _);
+            RectTransform cnRt = cancelBtn.GetComponent<RectTransform>();
+            cnRt.anchorMin = new Vector2(0f, 0f);
+            cnRt.anchorMax = new Vector2(0f, 0f);
+            cnRt.pivot = new Vector2(0f, 0f);
+            cnRt.anchoredPosition = new Vector2(32f, 28f);
+            cnRt.sizeDelta = new Vector2(220f, 52f);
+
+            Button confirmBtn = CreateCompactButton("ConfirmBtn", card.transform, "Confirm Buy", 456f, InvestorProTheme.BuyGreenBg, InvestorProTheme.TextPrimary, 20f, out Image confirmBg, out TMP_Text confirmLbl);
+            RectTransform cfRt = confirmBtn.GetComponent<RectTransform>();
+            cfRt.anchorMin = new Vector2(1f, 0f);
+            cfRt.anchorMax = new Vector2(1f, 0f);
+            cfRt.pivot = new Vector2(1f, 0f);
+            cfRt.anchoredPosition = new Vector2(-32f, 28f);
+            cfRt.sizeDelta = new Vector2(456f, 52f);
+
+            var so = new SerializedObject(view);
+            so.FindProperty("titleText").objectReferenceValue = title;
+            so.FindProperty("companySubtitleText").objectReferenceValue = subtitle;
+            so.FindProperty("headerAccent").objectReferenceValue = headerAccent;
+            so.FindProperty("lockedPriceText").objectReferenceValue = lockedTxt;
+            so.FindProperty("livePriceHintText").objectReferenceValue = liveHint;
+            so.FindProperty("quantityInput").objectReferenceValue = qtyInput;
+            so.FindProperty("minusButton").objectReferenceValue = minusBtn;
+            so.FindProperty("plusButton").objectReferenceValue = plusBtn;
+            so.FindProperty("preset1Button").objectReferenceValue = p1;
+            so.FindProperty("preset5Button").objectReferenceValue = p5;
+            so.FindProperty("preset10Button").objectReferenceValue = p10;
+            so.FindProperty("presetMaxButton").objectReferenceValue = pMax;
+            so.FindProperty("totalLabelText").objectReferenceValue = totalLbl;
+            so.FindProperty("totalValueText").objectReferenceValue = totalVal;
+            so.FindProperty("cashProjectionText").objectReferenceValue = cashProj;
+            so.FindProperty("sharesProjectionText").objectReferenceValue = sharesProj;
+            so.FindProperty("validationText").objectReferenceValue = valTxt;
+            so.FindProperty("cancelButton").objectReferenceValue = cancelBtn;
+            so.FindProperty("backdropButton").objectReferenceValue = backdropBtn;
+            so.FindProperty("confirmButton").objectReferenceValue = confirmBtn;
+            so.FindProperty("confirmButtonBg").objectReferenceValue = confirmBg;
+            so.FindProperty("confirmButtonLabel").objectReferenceValue = confirmLbl;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return view;
+        }
+
+        private static DynamicLineGraph BuildChartSurface(Transform chartCard, bool isIntraday, float topInset, float bottomInset)
+        {
+            const float yAxisWidth = 104f;
+            const float rightPad = 26f;
+
+            // Y-Axis Labels Column (5 labels top -> bottom)
+            GameObject yCol = CreateRect("YAxisLabels", chartCard);
+            RectTransform yRt = yCol.GetComponent<RectTransform>();
+            yRt.anchorMin = new Vector2(0f, 0f);
+            yRt.anchorMax = new Vector2(0f, 1f);
+            yRt.offsetMin = new Vector2(12f, bottomInset);
+            yRt.offsetMax = new Vector2(12f + yAxisWidth, -topInset);
+
+            var yLabels = new TMP_Text[5];
+            for (int i = 0; i < 5; i++)
+            {
+                float anchorY = 1f - (i / 4f);
+                TMP_Text yl = CreateText($"Y_{i}", yCol.transform, "$0.00", 14f, FontStyles.Normal, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineRight);
+                yl.rectTransform.anchorMin = new Vector2(0f, anchorY);
+                yl.rectTransform.anchorMax = new Vector2(1f, anchorY);
+                yl.rectTransform.pivot = new Vector2(1f, 0.5f);
+                yl.rectTransform.sizeDelta = new Vector2(0f, 22f);
+                yLabels[i] = yl;
+            }
+
+            // Plot Area (DynamicLineGraph)
+            GameObject plotGo = CreateRect("LineGraphPlot", chartCard);
+            RectTransform pRt = plotGo.GetComponent<RectTransform>();
+            pRt.anchorMin = Vector2.zero;
+            pRt.anchorMax = Vector2.one;
+            pRt.offsetMin = new Vector2(yAxisWidth + 24f, bottomInset);
+            pRt.offsetMax = new Vector2(-rightPad, -topInset);
+            var graph = plotGo.AddComponent<DynamicLineGraph>();
+            graph.raycastTarget = false;
+
+            // Empty / Waiting overlay text
+            TMP_Text emptyTxt = CreateText("EmptyOverlay", plotGo.transform, string.Empty, 20f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
+            StretchFull(emptyTxt.rectTransform);
+            emptyTxt.gameObject.SetActive(false);
+
+            // X-Axis Labels Row
+            int xCount = isIntraday ? 7 : 5;
+            GameObject xRow = CreateRect("XAxisLabels", chartCard);
+            RectTransform xRt = xRow.GetComponent<RectTransform>();
+            xRt.anchorMin = new Vector2(0f, 0f);
+            xRt.anchorMax = new Vector2(1f, 0f);
+            xRt.offsetMin = new Vector2(yAxisWidth + 24f, 8f);
+            xRt.offsetMax = new Vector2(-rightPad, bottomInset - 2f);
+
+            var xLabels = new TMP_Text[xCount];
+            for (int i = 0; i < xCount; i++)
+            {
+                float ax = xCount > 1 ? (float)i / (xCount - 1) : 0.5f;
+                TMP_Text xl = CreateText($"X_{i}", xRow.transform, "", 14f, FontStyles.Normal, InvestorProTheme.TextSubtle,
+                    i == 0 ? TextAlignmentOptions.MidlineLeft : (i == xCount - 1 ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.Center));
+                xl.rectTransform.anchorMin = new Vector2(ax, 0f);
+                xl.rectTransform.anchorMax = new Vector2(ax, 1f);
+                xl.rectTransform.pivot = new Vector2(i == 0 ? 0f : (i == xCount - 1 ? 1f : 0.5f), 0.5f);
+                xl.rectTransform.sizeDelta = new Vector2(90f, 0f);
+                xLabels[i] = xl;
+            }
+
+            graph.ConfigureLabels(yLabels, xLabels, emptyTxt);
+            return graph;
+        }
+
+        private static TMP_Text CreateKpiCard(string name, Transform parent, string title, string value, Color valueColor)
+        {
+            Image card = CreateRoundedImage(name, parent, InvestorProTheme.CardSlate, _cardSprite);
             Image border = CreateRoundedImage("Border", card.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
             StretchFull(border.rectTransform);
             border.raycastTarget = false;
 
-            TMP_Text t = CreateText("Title", card.transform, title, 40f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.Center);
-            t.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-            t.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-            t.rectTransform.anchoredPosition = new Vector2(0f, 70f);
-            t.rectTransform.sizeDelta = new Vector2(-80f, 60f);
+            TMP_Text lbl = CreateText("Title", card.transform, title, 13f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            lbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            lbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            lbl.rectTransform.pivot = new Vector2(0f, 1f);
+            lbl.rectTransform.anchoredPosition = new Vector2(22f, -16f);
+            lbl.rectTransform.sizeDelta = new Vector2(-44f, 22f);
 
-            TMP_Text sub = CreateText("Subtitle", card.transform, subtitle, 21f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
-            sub.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-            sub.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-            sub.rectTransform.anchoredPosition = new Vector2(0f, 0f);
-            sub.rectTransform.sizeDelta = new Vector2(-100f, 72f);
+            TMP_Text val = CreateText("Value", card.transform, value, 24f, FontStyles.Bold, valueColor, TextAlignmentOptions.MidlineLeft);
+            val.rectTransform.anchorMin = new Vector2(0f, 0f);
+            val.rectTransform.anchorMax = new Vector2(1f, 0f);
+            val.rectTransform.pivot = new Vector2(0f, 0f);
+            val.rectTransform.anchoredPosition = new Vector2(22f, 18f);
+            val.rectTransform.sizeDelta = new Vector2(-44f, 38f);
+            val.textWrappingMode = TextWrappingModes.NoWrap;
+            val.overflowMode = TextOverflowModes.Ellipsis;
+            return val;
+        }
 
-            TMP_Text sel = null;
-            if (trackSelected)
-            {
-                Image selPill = CreateRoundedImage("SelectedCompanyBox", card.transform, InvestorProTheme.BarNavy, _cardSprite);
-                selPill.rectTransform.anchorMin = new Vector2(0.5f, 0f);
-                selPill.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-                selPill.rectTransform.pivot = new Vector2(0.5f, 0f);
-                selPill.rectTransform.anchoredPosition = new Vector2(0f, 34f);
-                selPill.rectTransform.sizeDelta = new Vector2(820f, 84f);
+        private static TMP_Text CreateInlineKpi(string name, Transform parent, string label, string value, float width, Color valColor)
+        {
+            GameObject go = CreateRect(name, parent);
+            go.GetComponent<RectTransform>().sizeDelta = new Vector2(width, 40f);
+            TMP_Text l = CreateText("Lbl", go.transform, label, 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            l.rectTransform.anchorMin = new Vector2(0f, 0f);
+            l.rectTransform.anchorMax = new Vector2(0f, 1f);
+            l.rectTransform.pivot = new Vector2(0f, 0.5f);
+            l.rectTransform.sizeDelta = new Vector2(120f, 0f);
 
-                sel = CreateText("SelectedCompanyText", selPill.transform, "Selected Company: -", 19f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.Center);
-                StretchFull(sel.rectTransform);
-            }
+            float offset = label.Length > 10 ? 118f : (label.Length > 7 ? 84f : 68f);
+            TMP_Text v = CreateText("Val", go.transform, value, 17f, FontStyles.Bold, valColor, TextAlignmentOptions.MidlineLeft);
+            v.rectTransform.anchorMin = new Vector2(0f, 0f);
+            v.rectTransform.anchorMax = new Vector2(1f, 1f);
+            v.rectTransform.offsetMin = new Vector2(offset, 0f);
+            v.rectTransform.offsetMax = Vector2.zero;
+            return v;
+        }
 
-            var so = new SerializedObject(view);
-            so.FindProperty("titleText").objectReferenceValue = t;
-            so.FindProperty("subtitleText").objectReferenceValue = sub;
-            so.FindProperty("selectedCompanyText").objectReferenceValue = sel;
-            so.FindProperty("trackSelectedCompany").boolValue = trackSelected;
-            so.ApplyModifiedPropertiesWithoutUndo();
+        private static TMP_Text CreateSummaryRow(
+            Transform parent,
+            string name,
+            float yOffset,
+            string label,
+            string value,
+            float fontSize,
+            FontStyles style,
+            Color valColor,
+            out TMP_Text valueText)
+        {
+            TMP_Text lbl = CreateText(name + "_Lbl", parent, label, fontSize, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            lbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            lbl.rectTransform.anchorMax = new Vector2(0.35f, 1f);
+            lbl.rectTransform.pivot = new Vector2(0f, 1f);
+            lbl.rectTransform.anchoredPosition = new Vector2(22f, yOffset);
+            lbl.rectTransform.sizeDelta = new Vector2(0f, 32f);
 
-            return view;
+            valueText = CreateText(name + "_Val", parent, value, fontSize, style, valColor, TextAlignmentOptions.MidlineRight);
+            valueText.rectTransform.anchorMin = new Vector2(0.35f, 1f);
+            valueText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            valueText.rectTransform.pivot = new Vector2(1f, 1f);
+            valueText.rectTransform.anchoredPosition = new Vector2(-22f, yOffset);
+            valueText.rectTransform.sizeDelta = new Vector2(0f, 32f);
+            return lbl;
+        }
+
+        private static TMP_InputField CreateQuantityInput(Transform parent, float width)
+        {
+            GameObject inputGo = CreateRect("QuantityInput", parent);
+            inputGo.GetComponent<RectTransform>().sizeDelta = new Vector2(width, 52f);
+            Image bg = inputGo.AddComponent<Image>();
+            bg.sprite = _pillSprite;
+            bg.type = Image.Type.Sliced;
+            bg.color = InvestorProTheme.BarNavy;
+
+            Image border = CreateRoundedImage("Border", inputGo.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(border.rectTransform);
+            border.raycastTarget = false;
+
+            GameObject textArea = CreateRect("Text Area", inputGo.transform);
+            RectTransform taRt = textArea.GetComponent<RectTransform>();
+            StretchFull(taRt);
+            taRt.offsetMin = new Vector2(14f, 4f);
+            taRt.offsetMax = new Vector2(-14f, -4f);
+            textArea.AddComponent<RectMask2D>();
+
+            TMP_Text txt = CreateText("Text", textArea.transform, "1", 22f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.Center);
+            StretchFull(txt.rectTransform);
+
+            var input = inputGo.AddComponent<TMP_InputField>();
+            input.targetGraphic = bg;
+            input.textViewport = taRt;
+            input.textComponent = txt;
+            input.contentType = TMP_InputField.ContentType.IntegerNumber;
+            input.fontAsset = _font;
+            input.pointSize = 22f;
+            input.text = "1";
+            return input;
         }
 
         private static TodaysNewsTabView BuildTodaysNewsTab(Transform parent)
@@ -1324,7 +2215,13 @@ namespace StockSim.Editor
             MarketSessionController sessionCtrl = UnityEngine.Object.FindAnyObjectByType<MarketSessionController>();
             if (sessionCtrl == null)
             {
-                sessionCtrl = CreateSessionControllerObject(breakingSeed);
+                sessionCtrl = CreateSessionControllerObject(0UL); // Randomized/default seed in SampleScene
+            }
+            else
+            {
+                var sessSo = new SerializedObject(sessionCtrl);
+                sessSo.FindProperty("randomSeed").longValue = 0L;
+                sessSo.ApplyModifiedPropertiesWithoutUndo();
             }
 
             GameObject monitorGo = GameObject.Find("Monitor_Apt_01");

@@ -31,6 +31,7 @@ namespace StockSim.Runtime.Workstation.Views
 
         private readonly List<CompanyRowView> _rows = new List<CompanyRowView>(50);
         private MarketSessionController _session;
+        private Action<string> _onInfoClicked;
         private Action<string> _onTradeClicked;
         private MarketSector? _activeSectorFilter;
         private string _searchQuery = string.Empty;
@@ -39,10 +40,14 @@ namespace StockSim.Runtime.Workstation.Views
         public MarketSector? ActiveSectorFilter => _activeSectorFilter;
         public string SearchQuery => _searchQuery;
 
-        public void Bind(MarketSessionController session, Action<string> onTradeClicked)
+        public void Bind(
+            MarketSessionController session,
+            Action<string> onInfoClicked,
+            Action<string> onTradeClicked)
         {
             Unbind();
             _session = session;
+            _onInfoClicked = onInfoClicked;
             _onTradeClicked = onTradeClicked;
 
             if (sectorChips != null)
@@ -121,6 +126,31 @@ namespace StockSim.Runtime.Workstation.Views
             ApplyFilters();
         }
 
+        public IReadOnlyList<string> GetVisibleCompanyIds()
+        {
+            var ids = new List<string>(VisibleRowCount);
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i] != null && _rows[i].gameObject.activeSelf)
+                {
+                    ids.Add(_rows[i].CompanyId);
+                }
+            }
+            return ids;
+        }
+
+        public CompanyRowView GetRowByCompanyId(string companyId)
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i] != null && string.Equals(_rows[i].CompanyId, companyId, StringComparison.Ordinal))
+                {
+                    return _rows[i];
+                }
+            }
+            return null;
+        }
+
         public void RebuildRows()
         {
             for (int i = 0; i < _rows.Count; i++)
@@ -137,13 +167,14 @@ namespace StockSim.Runtime.Workstation.Views
 
             rowTemplate.gameObject.SetActive(false);
 
-            IReadOnlyList<CompanyRuntimeState> companies = _session.Session.PricingEngine.Companies;
+            // SDD v1.2 §10.2: default list sorted by Market Capitalization, highest to lowest.
+            IReadOnlyList<CompanyRuntimeState> companies = _session.GetCompaniesSortedByMarketCap();
             for (int i = 0; i < companies.Count; i++)
             {
                 CompanyRowView row = Instantiate(rowTemplate, rowsContainer);
                 row.name = $"Row_{companies[i].Definition.Ticker}";
                 row.gameObject.SetActive(true);
-                row.BindStatic(companies[i], (i % 2) == 1, HandleTradeClicked);
+                row.BindStatic(companies[i], (i % 2) == 1, HandleInfoClicked, HandleTradeClicked);
                 _rows.Add(row);
             }
 
@@ -189,7 +220,7 @@ namespace StockSim.Runtime.Workstation.Views
             VisibleRowCount = visible;
             if (countLabel != null)
             {
-                countLabel.text = $"Showing {visible} of {_rows.Count} companies";
+                countLabel.text = $"Showing {visible} of {_rows.Count} companies  (by Market Cap)";
             }
         }
 
@@ -212,6 +243,11 @@ namespace StockSim.Runtime.Workstation.Views
                     chip.label.color = isActive ? InvestorProTheme.TextPrimary : InvestorProTheme.TextMuted;
                 }
             }
+        }
+
+        private void HandleInfoClicked(string companyId)
+        {
+            _onInfoClicked?.Invoke(companyId);
         }
 
         private void HandleTradeClicked(string companyId)

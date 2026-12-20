@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using StockSim.Core.Clock;
 using StockSim.Core.Market;
 using StockSim.Core.News;
@@ -121,7 +123,8 @@ namespace StockSim.Runtime.Session
 
             if (_session.PricingEngine.Companies.Count > 0)
             {
-                SelectedCompanyId = _session.PricingEngine.Companies[0].Definition.CompanyId;
+                CompanyRuntimeState topCompany = GetCompaniesSortedByMarketCap()[0];
+                SelectedCompanyId = topCompany.Definition.CompanyId;
             }
 
             _lastBroadcastMinute = GetCurrentMinuteKey();
@@ -217,10 +220,106 @@ namespace StockSim.Runtime.Session
             return _session.PricingEngine.GetCompany(SelectedCompanyId);
         }
 
+        public IReadOnlyList<CompanyRuntimeState> GetCompaniesSortedByMarketCap()
+        {
+            if (_session == null) return Array.Empty<CompanyRuntimeState>();
+            return _session.PricingEngine.Companies
+                .OrderByDescending(c => c.Definition.MarketCapitalizationUsd)
+                .ThenBy(c => c.Definition.CompanyName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        public TradeResult ExecuteLockedBuy(string companyId, int quantity, double lockedPrice)
+        {
+            if (_session == null)
+            {
+                return new TradeResult(false, "Session not initialized.", 0.0d, 0);
+            }
+
+            double cash = _session.Financials.AvailableCash;
+            TradeResult result = _session.Portfolio.TryBuy(
+                companyId,
+                quantity,
+                lockedPrice,
+                _session.Clock.IsMarketOpen,
+                ref cash,
+                _session.PricingEngine.CompaniesById);
+
+            if (result.Success)
+            {
+                _session.Financials.AvailableCash = cash;
+                OnPortfolioOrCashChanged?.Invoke();
+            }
+            return result;
+        }
+
+        public TradeResult ExecuteLockedSell(string companyId, int quantity, double lockedPrice)
+        {
+            if (_session == null)
+            {
+                return new TradeResult(false, "Session not initialized.", 0.0d, 0);
+            }
+
+            double cash = _session.Financials.AvailableCash;
+            TradeResult result = _session.Portfolio.TrySell(
+                companyId,
+                quantity,
+                lockedPrice,
+                _session.Clock.IsMarketOpen,
+                ref cash);
+
+            if (result.Success)
+            {
+                _session.Financials.AvailableCash = cash;
+                OnPortfolioOrCashChanged?.Invoke();
+            }
+            return result;
+        }
+
         public double GetPortfolioMarketValue()
         {
             if (_session == null) return 0.00d;
             return _session.Portfolio.CalculateTotalMarketValue(_session.PricingEngine.CompaniesById);
+        }
+
+        public double GetTotalInvestedCostBasis()
+        {
+            if (_session == null) return 0.00d;
+            double total = 0.0d;
+            foreach (HoldingState h in _session.Portfolio.Holdings)
+            {
+                total += h.RemainingCostBasis;
+            }
+            return MathUtil.Round2(total);
+        }
+
+        public double GetTotalUnrealizedPnLUsd()
+        {
+            if (_session == null) return 0.00d;
+            return MathUtil.Round2(GetPortfolioMarketValue() - GetTotalInvestedCostBasis());
+        }
+
+        public double GetTotalUnrealizedPnLPercent()
+        {
+            double invested = GetTotalInvestedCostBasis();
+            if (invested <= 0.0d) return 0.00d;
+            return MathUtil.Round2((GetTotalUnrealizedPnLUsd() / invested) * 100.0d);
+        }
+
+        public double GetEstimatedMonthlyDividends()
+        {
+            if (_session == null) return 0.00d;
+            double total = 0.0d;
+            foreach (HoldingState h in _session.Portfolio.Holdings)
+            {
+                CompanyRuntimeState state = _session.PricingEngine.GetCompany(h.CompanyId);
+                if (state == null) continue;
+                if (state.Definition.RiskTier == RiskTier.Safe && state.Definition.MonthlyDividendPerShare > 0.0d)
+                {
+                    total += MathUtil.Round2(h.SharesOwned * state.Definition.MonthlyDividendPerShare);
+                }
+            }
+            return MathUtil.Round2(total);
         }
 
         public double GetDayPnLUsd()

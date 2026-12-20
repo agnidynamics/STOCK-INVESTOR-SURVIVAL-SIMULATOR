@@ -43,6 +43,24 @@ namespace StockSim.Runtime.Workstation.Views
         public static readonly Color BadgeRiskyBg = Hex("#4E1B24");
         public static readonly Color BadgeRiskyText = Hex("#FF858D");
 
+        public static readonly Color BuyGreenBg = Hex("#168F57");
+        public static readonly Color SellRedBg = Hex("#C63B48");
+        public static readonly Color InfoBtnBg = Hex("#1A3556");
+        public static readonly Color ModalBackdrop = new Color(0.016f, 0.039f, 0.078f, 0.78f);
+        public static readonly Color GraphGridLine = new Color(0.32f, 0.45f, 0.62f, 0.18f);
+        public static readonly Color GraphRefLine = new Color(0.75f, 0.84f, 0.95f, 0.50f);
+
+        public static string FormatMarketCap(double marketCapUsd)
+        {
+            if (marketCapUsd >= 1_000_000_000_000d)
+                return string.Format(CultureInfo.InvariantCulture, "${0:0.00}T", marketCapUsd / 1_000_000_000_000d);
+            if (marketCapUsd >= 1_000_000_000d)
+                return string.Format(CultureInfo.InvariantCulture, "${0:0.00}B", marketCapUsd / 1_000_000_000d);
+            if (marketCapUsd >= 1_000_000d)
+                return string.Format(CultureInfo.InvariantCulture, "${0:0.0}M", marketCapUsd / 1_000_000d);
+            return FormatCurrency(marketCapUsd);
+        }
+
         public static string FormatCurrency(double amount)
         {
             return amount < 0.0d
