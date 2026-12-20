@@ -9,9 +9,20 @@ namespace StockSim.Core.Persistence
         // Future-proof household & survival fields
         public double AvailableCash { get; set; } = 5000.00d;
         public double OutstandingLoan { get; set; } = 10000.00d;
+        public double OverdueBillAmount { get; set; }
+        public double OverdueEmiAmount { get; set; }
+        public double TotalDividendsEarnedUsd { get; set; }
+        public double TotalBillsPaidUsd { get; set; }
+        public double TotalEmiPaidUsd { get; set; }
+        public double TotalLoanPrincipalRepaidUsd { get; set; }
         public int MissedEmiCount { get; set; }
         public int MissedBillCount { get; set; }
         public FamilyMoodDto FamilyMood { get; set; } = new FamilyMoodDto();
+        public List<string> PurchasedItemIds { get; set; } = new List<string>();
+        public DailyFamilyTimeUsesDto DailyFamilyTimeUses { get; set; } = new DailyFamilyTimeUsesDto();
+        public int RunOutcomeState { get; set; }
+        public int DefeatReason { get; set; }
+        public bool DemoMilestoneReached { get; set; }
 
         // Deterministic PRNG state (serialized as decimal string to preserve full 64-bit precision in JSON)
         public string RngState { get; set; } = "0";
@@ -27,6 +38,13 @@ namespace StockSim.Core.Persistence
         public int Father { get; set; } = 75;
         public int Wife { get; set; } = 75;
         public int Daughter { get; set; } = 75;
+    }
+
+    public sealed class DailyFamilyTimeUsesDto
+    {
+        public int Father { get; set; }
+        public int Wife { get; set; }
+        public int Daughter { get; set; }
     }
 
     public sealed class ClockSaveDto
@@ -62,6 +80,12 @@ namespace StockSim.Core.Persistence
         public double Price { get; set; }
     }
 
+    public sealed class IntradayPointSaveDto
+    {
+        public double InGameSeconds { get; set; }
+        public double Price { get; set; }
+    }
+
     public sealed class DailyCloseSaveDto
     {
         public int DayNumber { get; set; }
@@ -81,6 +105,7 @@ namespace StockSim.Core.Persistence
         public bool HasNewsImpactToday { get; set; }
         public double AccumulatedNewsTargetImpact { get; set; }
         public List<HourlyPointSaveDto> TodayHourlyPoints { get; set; } = new List<HourlyPointSaveDto>();
+        public List<IntradayPointSaveDto> TodayIntradayPoints { get; set; } = new List<IntradayPointSaveDto>();
         public List<DailyCloseSaveDto> DailyClosingHistory { get; set; } = new List<DailyCloseSaveDto>();
     }
 

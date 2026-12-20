@@ -47,7 +47,7 @@ namespace StockSim.Runtime.Workstation.Views
             if (result?.Entry == null) return;
 
             string timeStr = MarketSessionController.FormatInGameTime(triggerSeconds);
-            if (badgeTimeText != null) badgeTimeText.text = $"BREAKING NEWS  •  {timeStr}";
+            if (badgeTimeText != null) badgeTimeText.text = $"BREAKING NEWS  |  {timeStr}";
             if (headlineText != null) headlineText.text = result.Entry.Headline;
 
             if (sectorsSummaryText != null)

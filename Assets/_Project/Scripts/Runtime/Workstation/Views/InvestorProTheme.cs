@@ -53,11 +53,11 @@ namespace StockSim.Runtime.Workstation.Views
         public static string FormatMarketCap(double marketCapUsd)
         {
             if (marketCapUsd >= 1_000_000_000_000d)
-                return string.Format(CultureInfo.InvariantCulture, "${0:0.00}T", marketCapUsd / 1_000_000_000_000d);
+                return string.Format(CultureInfo.InvariantCulture, "${0:0.##}T", marketCapUsd / 1_000_000_000_000d);
             if (marketCapUsd >= 1_000_000_000d)
-                return string.Format(CultureInfo.InvariantCulture, "${0:0.00}B", marketCapUsd / 1_000_000_000d);
+                return string.Format(CultureInfo.InvariantCulture, "${0:0.##}B", marketCapUsd / 1_000_000_000d);
             if (marketCapUsd >= 1_000_000d)
-                return string.Format(CultureInfo.InvariantCulture, "${0:0.0}M", marketCapUsd / 1_000_000d);
+                return string.Format(CultureInfo.InvariantCulture, "${0:0.##}M", marketCapUsd / 1_000_000d);
             return FormatCurrency(marketCapUsd);
         }
 

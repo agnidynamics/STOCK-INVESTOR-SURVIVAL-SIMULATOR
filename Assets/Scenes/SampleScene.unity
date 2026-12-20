@@ -1611,6 +1611,7 @@ GameObject:
   m_Component:
   - component: {fileID: 556137789}
   - component: {fileID: 556137788}
+  - component: {fileID: 556137790}
   m_Layer: 0
   m_Name: SkyBounceFillLight
   m_TagString: Untagged
@@ -1698,6 +1699,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &556137790
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 556137787}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &644674202
 GameObject:
   m_ObjectHideFlags: 0
@@ -2489,6 +2519,7 @@ MonoBehaviour:
   companyDatabase: {fileID: 11400000, guid: 4e0723c2fa36140448d5104bd97d11e2, type: 2}
   newsDatabase: {fileID: 11400000, guid: ab52486f036e7c34aa0429cdb3d12d92, type: 2}
   balanceConfig: {fileID: 11400000, guid: eb54124cb0d3c4049aca591cbd6215a4, type: 2}
+  shopCatalogDatabase: {fileID: 11400000, guid: f375b69c64d3908478a95966b756a8e1, type: 2}
   autoInitializeOnAwake: 1
   startYear: 2025
   startMonth: 6

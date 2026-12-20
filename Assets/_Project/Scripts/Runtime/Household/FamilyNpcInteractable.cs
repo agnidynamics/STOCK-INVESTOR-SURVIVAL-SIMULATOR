@@ -84,7 +84,7 @@ namespace StockSim.Runtime.Household
                 {
                     case "talk":
                         householdState.ApplyWifeMoodBoost(3);
-                        householdState.ShowSubtitle("Wife: \"Take your time with the market today—we've got this.\"");
+                        householdState.ShowSubtitle("Wife: \"Take your time with the market today - we've got this.\"");
                         break;
                     case "hug":
                         householdState.ApplyWifeMoodBoost(4);
@@ -94,7 +94,7 @@ namespace StockSim.Runtime.Household
                         if (householdState.TrySpendCash(40))
                         {
                             householdState.ApplyWifeMoodBoost(8);
-                            householdState.ShowSubtitle("Wife: \"That's so thoughtful of you—thank you!\"");
+                            householdState.ShowSubtitle("Wife: \"That's so thoughtful of you - thank you!\"");
                         }
                         else
                         {

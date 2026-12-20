@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using StockSim.Core.Market;
+using StockSim.Core.Portfolio;
+
+namespace StockSim.Core.Household
+{
+    public enum FamilyMember
+    {
+        Father = 0,
+        Wife = 1,
+        Daughter = 2
+    }
+
+    public enum ShopItemCategory
+    {
+        GiftWife = 0,
+        GiftDaughter = 1,
+        HomeUpgrade = 2
+    }
+
+    public enum RunOutcomeState
+    {
+        Active = 0,
+        DemoCompleted = 1,
+        VictoryLoanPaidOff = 2,
+        Defeat = 3
+    }
+
+    public enum DefeatReason
+    {
+        None = 0,
+        Eviction = 1,
+        LoanDefault = 2,
+        FamilyMoodCollapse = 3
+    }
+
+    public sealed class ShopItemDefinition
+    {
+        public string ItemId { get; }
+        public string DisplayName { get; }
+        public string Description { get; }
+        public ShopItemCategory Category { get; }
+        public double PriceUsd { get; }
+        public bool IsOneTime { get; }
+        public int FatherMoodBoost { get; }
+        public int WifeMoodBoost { get; }
+        public int DaughterMoodBoost { get; }
+        public int DailyMoodDecayReduction { get; }
+
+        public ShopItemDefinition(
+            string itemId,
+            string displayName,
+            string description,
+            ShopItemCategory category,
+            double priceUsd,
+            bool isOneTime,
+            int fatherMoodBoost = 0,
+            int wifeMoodBoost = 0,
+            int daughterMoodBoost = 0,
+            int dailyMoodDecayReduction = 0)
+        {
+            ItemId = itemId ?? string.Empty;
+            DisplayName = displayName ?? string.Empty;
+            Description = description ?? string.Empty;
+            Category = category;
+            PriceUsd = MathUtil.Round2(Math.Max(0.0d, priceUsd));
+            IsOneTime = isOneTime;
+            FatherMoodBoost = fatherMoodBoost;
+            WifeMoodBoost = wifeMoodBoost;
+            DaughterMoodBoost = daughterMoodBoost;
+            DailyMoodDecayReduction = Math.Max(0, dailyMoodDecayReduction);
+        }
+    }
+
+    public sealed class HouseholdActionResult
+    {
+        public bool Success { get; }
+        public string Message { get; }
+        public double AmountUsd { get; }
+
+        public HouseholdActionResult(bool success, string message, double amountUsd = 0.0d)
+        {
+            Success = success;
+            Message = message ?? string.Empty;
+            AmountUsd = MathUtil.Round2(amountUsd);
+        }
+    }
+
+    public sealed class MonthlyBillEvent
+    {
+        public DateTime Date { get; }
+        public double BillAmountUsd { get; }
+        public bool Paid { get; }
+        public double OverdueTotalUsd { get; }
+        public int ConsecutiveMissedBills { get; }
+        public int MoodPenaltyApplied { get; }
+
+        public MonthlyBillEvent(
+            DateTime date,
+            double billAmountUsd,
+            bool paid,
+            double overdueTotalUsd,
+            int consecutiveMissedBills,
+            int moodPenaltyApplied)
+        {
+            Date = date.Date;
+            BillAmountUsd = MathUtil.Round2(billAmountUsd);
+            Paid = paid;
+            OverdueTotalUsd = MathUtil.Round2(overdueTotalUsd);
+            ConsecutiveMissedBills = Math.Max(0, consecutiveMissedBills);
+            MoodPenaltyApplied = Math.Max(0, moodPenaltyApplied);
+        }
+    }
+
+    public sealed class MonthlyEmiEvent
+    {
+        public DateTime Date { get; }
+        public double EmiAmountUsd { get; }
+        public double RemainingLoanUsd { get; }
+        public bool Paid { get; }
+        public double OverdueTotalUsd { get; }
+        public int ConsecutiveMissedEmis { get; }
+        public int MoodPenaltyApplied { get; }
+
+        public MonthlyEmiEvent(
+            DateTime date,
+            double emiAmountUsd,
+            double remainingLoanUsd,
+            bool paid,
+            double overdueTotalUsd,
+            int consecutiveMissedEmis,
+            int moodPenaltyApplied)
+        {
+            Date = date.Date;
+            EmiAmountUsd = MathUtil.Round2(emiAmountUsd);
+            RemainingLoanUsd = MathUtil.Round2(remainingLoanUsd);
+            Paid = paid;
+            OverdueTotalUsd = MathUtil.Round2(overdueTotalUsd);
+            ConsecutiveMissedEmis = Math.Max(0, consecutiveMissedEmis);
+            MoodPenaltyApplied = Math.Max(0, moodPenaltyApplied);
+        }
+    }
+
+    public sealed class SleepRolloverSummary
+    {
+        public DateTime NewDate { get; }
+        public int NewDayNumber { get; }
+        public bool WasAutoSleep { get; }
+        public int EffectiveMoodDecayApplied { get; }
+        public DividendPayoutSummary Dividends { get; }
+        public MonthlyBillEvent BillEvent { get; }
+        public MonthlyEmiEvent EmiEvent { get; }
+        public bool TriggeredDemoMilestone { get; }
+        public RunOutcomeState RunOutcome { get; }
+        public DefeatReason DefeatReason { get; }
+
+        public SleepRolloverSummary(
+            DateTime newDate,
+            int newDayNumber,
+            bool wasAutoSleep,
+            int effectiveMoodDecayApplied,
+            DividendPayoutSummary dividends,
+            MonthlyBillEvent billEvent,
+            MonthlyEmiEvent emiEvent,
+            bool triggeredDemoMilestone,
+            RunOutcomeState runOutcome,
+            DefeatReason defeatReason)
+        {
+            NewDate = newDate.Date;
+            NewDayNumber = newDayNumber;
+            WasAutoSleep = wasAutoSleep;
+            EffectiveMoodDecayApplied = Math.Max(0, effectiveMoodDecayApplied);
+            Dividends = dividends;
+            BillEvent = billEvent;
+            EmiEvent = emiEvent;
+            TriggeredDemoMilestone = triggeredDemoMilestone;
+            RunOutcome = runOutcome;
+            DefeatReason = defeatReason;
+        }
+    }
+
+    public sealed class RunSummarySnapshot
+    {
+        public RunOutcomeState Outcome { get; }
+        public DefeatReason DefeatReason { get; }
+        public DateTime CurrentDate { get; }
+        public int DaysSurvived { get; }
+        public double AvailableCash { get; }
+        public double PortfolioMarketValue { get; }
+        public double NetWorth { get; }
+        public double OutstandingLoan { get; }
+        public double TotalDividendsEarnedUsd { get; }
+        public double TotalBillsPaidUsd { get; }
+        public double TotalEmiPaidUsd { get; }
+        public double TotalLoanPrincipalRepaidUsd { get; }
+        public int FatherMood { get; }
+        public int WifeMood { get; }
+        public int DaughterMood { get; }
+        public int CombinedFamilyMood { get; }
+        public int OwnedUpgradesCount { get; }
+        public int MissedBillCount { get; }
+        public int MissedEmiCount { get; }
+
+        public RunSummarySnapshot(
+            RunOutcomeState outcome,
+            DefeatReason defeatReason,
+            DateTime currentDate,
+            int daysSurvived,
+            double availableCash,
+            double portfolioMarketValue,
+            double outstandingLoan,
+            double totalDividendsEarnedUsd,
+            double totalBillsPaidUsd,
+            double totalEmiPaidUsd,
+            double totalLoanPrincipalRepaidUsd,
+            int fatherMood,
+            int wifeMood,
+            int daughterMood,
+            int combinedFamilyMood,
+            int ownedUpgradesCount,
+            int missedBillCount,
+            int missedEmiCount)
+        {
+            Outcome = outcome;
+            DefeatReason = defeatReason;
+            CurrentDate = currentDate.Date;
+            DaysSurvived = Math.Max(1, daysSurvived);
+            AvailableCash = MathUtil.Round2(availableCash);
+            PortfolioMarketValue = MathUtil.Round2(portfolioMarketValue);
+            OutstandingLoan = MathUtil.Round2(outstandingLoan);
+            NetWorth = MathUtil.Round2(AvailableCash + PortfolioMarketValue - OutstandingLoan);
+            TotalDividendsEarnedUsd = MathUtil.Round2(totalDividendsEarnedUsd);
+            TotalBillsPaidUsd = MathUtil.Round2(totalBillsPaidUsd);
+            TotalEmiPaidUsd = MathUtil.Round2(totalEmiPaidUsd);
+            TotalLoanPrincipalRepaidUsd = MathUtil.Round2(totalLoanPrincipalRepaidUsd);
+            FatherMood = fatherMood;
+            WifeMood = wifeMood;
+            DaughterMood = daughterMood;
+            CombinedFamilyMood = combinedFamilyMood;
+            OwnedUpgradesCount = Math.Max(0, ownedUpgradesCount);
+            MissedBillCount = Math.Max(0, missedBillCount);
+            MissedEmiCount = Math.Max(0, missedEmiCount);
+        }
+    }
+
+    public sealed class HouseholdSurvivalState
+    {
+        private readonly HashSet<string> _purchasedItemIds = new HashSet<string>(StringComparer.Ordinal);
+
+        public IReadOnlyCollection<string> PurchasedItemIds => _purchasedItemIds;
+        public int FatherUsesToday { get; set; }
+        public int WifeUsesToday { get; set; }
+        public int DaughterUsesToday { get; set; }
+
+        public RunOutcomeState RunOutcome { get; set; } = RunOutcomeState.Active;
+        public DefeatReason DefeatReason { get; set; } = DefeatReason.None;
+        public bool DemoMilestoneReached { get; set; }
+
+        public bool OwnsItem(string itemId)
+        {
+            return !string.IsNullOrEmpty(itemId) && _purchasedItemIds.Contains(itemId);
+        }
+
+        public bool RecordPurchasedItem(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return false;
+            return _purchasedItemIds.Add(itemId);
+        }
+
+        public void ReplacePurchasedItems(IEnumerable<string> itemIds)
+        {
+            _purchasedItemIds.Clear();
+            if (itemIds == null) return;
+            foreach (string id in itemIds)
+            {
+                if (!string.IsNullOrEmpty(id))
+                {
+                    _purchasedItemIds.Add(id);
+                }
+            }
+        }
+
+        public int GetFamilyTimeUsesToday(FamilyMember member)
+        {
+            switch (member)
+            {
+                case FamilyMember.Father: return FatherUsesToday;
+                case FamilyMember.Wife: return WifeUsesToday;
+                case FamilyMember.Daughter: return DaughterUsesToday;
+                default: return 0;
+            }
+        }
+
+        public void IncrementFamilyTimeUse(FamilyMember member)
+        {
+            switch (member)
+            {
+                case FamilyMember.Father:
+                    FatherUsesToday++;
+                    break;
+                case FamilyMember.Wife:
+                    WifeUsesToday++;
+                    break;
+                case FamilyMember.Daughter:
+                    DaughterUsesToday++;
+                    break;
+            }
+        }
+
+        public void ResetDailyCounters()
+        {
+            FatherUsesToday = 0;
+            WifeUsesToday = 0;
+            DaughterUsesToday = 0;
+        }
+    }
+}

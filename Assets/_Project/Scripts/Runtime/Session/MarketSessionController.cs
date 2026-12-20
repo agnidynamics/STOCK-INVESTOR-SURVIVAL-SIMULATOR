@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using StockSim.Core.Clock;
+using StockSim.Core.Household;
 using StockSim.Core.Market;
 using StockSim.Core.News;
 using StockSim.Core.Portfolio;
@@ -29,6 +30,7 @@ namespace StockSim.Runtime.Session
         [SerializeField] private CompanyDatabase companyDatabase;
         [SerializeField] private NewsDatabase newsDatabase;
         [SerializeField] private MarketBalanceConfig balanceConfig;
+        [SerializeField] private ShopCatalogDatabase shopCatalogDatabase;
 
         [Header("Session Settings")]
         [SerializeField] private bool autoInitializeOnAwake = true;
@@ -72,6 +74,14 @@ namespace StockSim.Runtime.Session
         public event Action<double, bool> OnSpeedOrPauseChanged;
         public event Action<string> OnCompanySelected;
         public event Action OnExitDeskRequested;
+        public event Action<MonthlyBillEvent> OnBillProcessed;
+        public event Action<MonthlyEmiEvent> OnEmiProcessed;
+        public event Action<SleepRolloverSummary> OnSleepRolloverCompleted;
+        public event Action<RunSummarySnapshot> OnDemoMilestoneReached;
+        public event Action<RunSummarySnapshot> OnRunOutcomeChanged;
+        public event Action<ShopItemDefinition> OnShopItemPurchased;
+        public event Action<FamilyMember, int> OnFamilyTimeCompleted;
+        public event Action OnFamilyMoodChanged;
 
         private void Awake()
         {
@@ -116,7 +126,8 @@ namespace StockSim.Runtime.Session
                 newsDatabase.ToCoreBreakingEntries(),
                 new SeededRandomSource(seed),
                 startDate,
-                startInitialDay: false);
+                startInitialDay: false,
+                shopCatalog: shopCatalogDatabase != null ? shopCatalogDatabase.ToCoreDefinitions() : null);
 
             SubscribeSessionEvents();
             _session.Start();
@@ -212,6 +223,129 @@ namespace StockSim.Runtime.Session
         public void RequestExitDesk()
         {
             OnExitDeskRequested?.Invoke();
+        }
+
+        public SleepRolloverSummary SleepToNextMorning()
+        {
+            if (_session == null) return null;
+            SleepRolloverSummary summary = _session.SleepToNextMorning();
+            _lastBroadcastMinute = GetCurrentMinuteKey();
+            _lastBroadcastDay = _session.Clock.DayNumber;
+            _lastBroadcastStatus = CurrentMarketStatus;
+            OnClockUpdated?.Invoke();
+            OnPricesUpdated?.Invoke();
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
+            return summary;
+        }
+
+        public HouseholdActionResult PassTimeWithFamily(FamilyMember target, int minutes = 60)
+        {
+            if (_session == null)
+            {
+                return new HouseholdActionResult(false, "Session not initialized.");
+            }
+
+            HouseholdActionResult result = _session.PassTimeWithFamily(target, minutes);
+            _lastBroadcastMinute = GetCurrentMinuteKey();
+            _lastBroadcastStatus = CurrentMarketStatus;
+            OnClockUpdated?.Invoke();
+            OnPricesUpdated?.Invoke();
+            if (result.Success)
+            {
+                OnFamilyMoodChanged?.Invoke();
+            }
+            return result;
+        }
+
+        public HouseholdActionResult PurchaseShopItem(string itemId)
+        {
+            if (_session == null)
+            {
+                return new HouseholdActionResult(false, "Session not initialized.");
+            }
+
+            HouseholdActionResult result = _session.PurchaseShopItem(itemId);
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+                OnFamilyMoodChanged?.Invoke();
+            }
+            return result;
+        }
+
+        public HouseholdActionResult RepayLoanPrincipal(double amount)
+        {
+            if (_session == null)
+            {
+                return new HouseholdActionResult(false, "Session not initialized.");
+            }
+
+            HouseholdActionResult result = _session.RepayLoanPrincipal(amount);
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+            }
+            return result;
+        }
+
+        public HouseholdActionResult PayOverdueBill()
+        {
+            if (_session == null)
+            {
+                return new HouseholdActionResult(false, "Session not initialized.");
+            }
+
+            HouseholdActionResult result = _session.PayOverdueBill();
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+            }
+            return result;
+        }
+
+        public HouseholdActionResult PayOverdueEmi()
+        {
+            if (_session == null)
+            {
+                return new HouseholdActionResult(false, "Session not initialized.");
+            }
+
+            HouseholdActionResult result = _session.PayOverdueEmi();
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+            }
+            return result;
+        }
+
+        public IReadOnlyList<ShopItemDefinition> GetShopCatalog()
+        {
+            return _session != null ? _session.Survival.Catalog : Array.Empty<ShopItemDefinition>();
+        }
+
+        public RunSummarySnapshot GetRunSummary()
+        {
+            return _session?.GetRunSummary();
+        }
+
+        public string ExportSaveJson(bool prettyPrint = true)
+        {
+            return _session != null ? _session.ExportSaveJson(prettyPrint) : string.Empty;
+        }
+
+        public void LoadFromSaveJson(string json)
+        {
+            if (_session == null || string.IsNullOrEmpty(json)) return;
+            _session.LoadFromSaveJson(json);
+            _lastBroadcastMinute = GetCurrentMinuteKey();
+            _lastBroadcastDay = _session.Clock.DayNumber;
+            _lastBroadcastStatus = CurrentMarketStatus;
+            OnClockUpdated?.Invoke();
+            OnPricesUpdated?.Invoke();
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
+            OnSpeedOrPauseChanged?.Invoke(_session.Clock.SpeedMultiplier, _session.Clock.IsPaused);
         }
 
         public CompanyRuntimeState GetSelectedCompanyState()
@@ -390,6 +524,13 @@ namespace StockSim.Runtime.Session
             _session.OnDividendsPaid += HandleDividendsPaid;
             _session.Clock.OnPricingTick += HandlePricingTick;
             _session.Clock.OnHourReached += HandleHourReached;
+            _session.Survival.OnBillProcessed += HandleBillProcessed;
+            _session.Survival.OnEmiProcessed += HandleEmiProcessed;
+            _session.Survival.OnSleepRolloverCompleted += HandleSleepRolloverCompleted;
+            _session.Survival.OnDemoMilestoneReached += HandleDemoMilestoneReached;
+            _session.Survival.OnRunOutcomeChanged += HandleRunOutcomeChanged;
+            _session.Survival.OnShopItemPurchased += HandleShopItemPurchased;
+            _session.Survival.OnFamilyTimeCompleted += HandleFamilyTimeCompleted;
         }
 
         private void UnsubscribeSessionEvents()
@@ -403,6 +544,13 @@ namespace StockSim.Runtime.Session
             _session.OnDividendsPaid -= HandleDividendsPaid;
             _session.Clock.OnPricingTick -= HandlePricingTick;
             _session.Clock.OnHourReached -= HandleHourReached;
+            _session.Survival.OnBillProcessed -= HandleBillProcessed;
+            _session.Survival.OnEmiProcessed -= HandleEmiProcessed;
+            _session.Survival.OnSleepRolloverCompleted -= HandleSleepRolloverCompleted;
+            _session.Survival.OnDemoMilestoneReached -= HandleDemoMilestoneReached;
+            _session.Survival.OnRunOutcomeChanged -= HandleRunOutcomeChanged;
+            _session.Survival.OnShopItemPurchased -= HandleShopItemPurchased;
+            _session.Survival.OnFamilyTimeCompleted -= HandleFamilyTimeCompleted;
         }
 
         private void HandleMorningNews(NewsApplicationResult result)
@@ -463,6 +611,54 @@ namespace StockSim.Runtime.Session
         private void HandleHourReached(int hour)
         {
             OnHourlyUpdated?.Invoke(hour);
+        }
+
+        private void HandleBillProcessed(MonthlyBillEvent evt)
+        {
+            OnBillProcessed?.Invoke(evt);
+            OnPortfolioOrCashChanged?.Invoke();
+            if (evt != null && evt.MoodPenaltyApplied > 0)
+            {
+                OnFamilyMoodChanged?.Invoke();
+            }
+        }
+
+        private void HandleEmiProcessed(MonthlyEmiEvent evt)
+        {
+            OnEmiProcessed?.Invoke(evt);
+            OnPortfolioOrCashChanged?.Invoke();
+            if (evt != null && evt.MoodPenaltyApplied > 0)
+            {
+                OnFamilyMoodChanged?.Invoke();
+            }
+        }
+
+        private void HandleSleepRolloverCompleted(SleepRolloverSummary summary)
+        {
+            OnSleepRolloverCompleted?.Invoke(summary);
+            OnClockUpdated?.Invoke();
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
+        }
+
+        private void HandleDemoMilestoneReached(RunSummarySnapshot summary)
+        {
+            OnDemoMilestoneReached?.Invoke(summary);
+        }
+
+        private void HandleRunOutcomeChanged(RunSummarySnapshot summary)
+        {
+            OnRunOutcomeChanged?.Invoke(summary);
+        }
+
+        private void HandleShopItemPurchased(ShopItemDefinition item)
+        {
+            OnShopItemPurchased?.Invoke(item);
+        }
+
+        private void HandleFamilyTimeCompleted(FamilyMember target, int boost)
+        {
+            OnFamilyTimeCompleted?.Invoke(target, boost);
         }
     }
 }

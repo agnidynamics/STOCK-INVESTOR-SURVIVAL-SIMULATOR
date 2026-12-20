@@ -95,7 +95,7 @@ namespace StockSim.Runtime.Household
             if (tierBadgeText != null)
             {
                 tierBadgeText.text = hasNext
-                    ? $"Current: Tier {currentIdx + 1} of {totalTiers}  →  Next: Tier {currentIdx + 2}"
+                    ? $"Current: Tier {currentIdx + 1} of {totalTiers}  ->  Next: Tier {currentIdx + 2}"
                     : $"Max Level Reached (Tier {totalTiers} of {totalTiers})";
             }
 

@@ -10,6 +10,7 @@ namespace StockSim.Core.Persistence
             if (dto == null) throw new ArgumentNullException(nameof(dto));
 
             var mood = dto.FamilyMood ?? new FamilyMoodDto();
+            var familyTimeUses = dto.DailyFamilyTimeUses ?? new DailyFamilyTimeUsesDto();
             var clock = dto.Clock ?? new ClockSaveDto();
             var news = dto.News ?? new NewsSchedulerSaveDto();
 
@@ -18,6 +19,12 @@ namespace StockSim.Core.Persistence
                 ["schemaVersion"] = dto.SchemaVersion,
                 ["availableCash"] = dto.AvailableCash,
                 ["outstandingLoan"] = dto.OutstandingLoan,
+                ["overdueBillAmount"] = dto.OverdueBillAmount,
+                ["overdueEmiAmount"] = dto.OverdueEmiAmount,
+                ["totalDividendsEarnedUsd"] = dto.TotalDividendsEarnedUsd,
+                ["totalBillsPaidUsd"] = dto.TotalBillsPaidUsd,
+                ["totalEmiPaidUsd"] = dto.TotalEmiPaidUsd,
+                ["totalLoanPrincipalRepaidUsd"] = dto.TotalLoanPrincipalRepaidUsd,
                 ["missedEmiCount"] = dto.MissedEmiCount,
                 ["missedBillCount"] = dto.MissedBillCount,
                 ["familyMood"] = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -26,6 +33,16 @@ namespace StockSim.Core.Persistence
                     ["wife"] = mood.Wife,
                     ["daughter"] = mood.Daughter
                 },
+                ["purchasedItemIds"] = ToObjectList(dto.PurchasedItemIds),
+                ["dailyFamilyTimeUses"] = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["father"] = familyTimeUses.Father,
+                    ["wife"] = familyTimeUses.Wife,
+                    ["daughter"] = familyTimeUses.Daughter
+                },
+                ["runOutcomeState"] = dto.RunOutcomeState,
+                ["defeatReason"] = dto.DefeatReason,
+                ["demoMilestoneReached"] = dto.DemoMilestoneReached,
                 ["rngState"] = dto.RngState ?? "0",
                 ["clock"] = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
@@ -72,8 +89,18 @@ namespace StockSim.Core.Persistence
                 SchemaVersion = GetInt(root, "schemaVersion", 1),
                 AvailableCash = GetDouble(root, "availableCash", 5000.00d),
                 OutstandingLoan = GetDouble(root, "outstandingLoan", 10000.00d),
+                OverdueBillAmount = GetDouble(root, "overdueBillAmount", 0.0d),
+                OverdueEmiAmount = GetDouble(root, "overdueEmiAmount", 0.0d),
+                TotalDividendsEarnedUsd = GetDouble(root, "totalDividendsEarnedUsd", 0.0d),
+                TotalBillsPaidUsd = GetDouble(root, "totalBillsPaidUsd", 0.0d),
+                TotalEmiPaidUsd = GetDouble(root, "totalEmiPaidUsd", 0.0d),
+                TotalLoanPrincipalRepaidUsd = GetDouble(root, "totalLoanPrincipalRepaidUsd", 0.0d),
                 MissedEmiCount = GetInt(root, "missedEmiCount", 0),
                 MissedBillCount = GetInt(root, "missedBillCount", 0),
+                PurchasedItemIds = GetStringList(root, "purchasedItemIds"),
+                RunOutcomeState = GetInt(root, "runOutcomeState", 0),
+                DefeatReason = GetInt(root, "defeatReason", 0),
+                DemoMilestoneReached = GetBool(root, "demoMilestoneReached", false),
                 RngState = GetString(root, "rngState", "0")
             };
 
@@ -84,6 +111,16 @@ namespace StockSim.Core.Persistence
                     Father = GetInt(moodDict, "father", 75),
                     Wife = GetInt(moodDict, "wife", 75),
                     Daughter = GetInt(moodDict, "daughter", 75)
+                };
+            }
+
+            if (TryGetDict(root, "dailyFamilyTimeUses", out var usesDict))
+            {
+                dto.DailyFamilyTimeUses = new DailyFamilyTimeUsesDto
+                {
+                    Father = GetInt(usesDict, "father", 0),
+                    Wife = GetInt(usesDict, "wife", 0),
+                    Daughter = GetInt(usesDict, "daughter", 0)
                 };
             }
 
@@ -147,6 +184,19 @@ namespace StockSim.Core.Persistence
                     }
                 }
 
+                var intraday = new List<object>();
+                if (c.TodayIntradayPoints != null)
+                {
+                    for (int j = 0; j < c.TodayIntradayPoints.Count; j++)
+                    {
+                        intraday.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+                        {
+                            ["inGameSeconds"] = c.TodayIntradayPoints[j].InGameSeconds,
+                            ["price"] = c.TodayIntradayPoints[j].Price
+                        });
+                    }
+                }
+
                 var daily = new List<object>();
                 if (c.DailyClosingHistory != null)
                 {
@@ -173,6 +223,7 @@ namespace StockSim.Core.Persistence
                     ["hasNewsImpactToday"] = c.HasNewsImpactToday,
                     ["accumulatedNewsTargetImpact"] = c.AccumulatedNewsTargetImpact,
                     ["todayHourlyPoints"] = hourly,
+                    ["todayIntradayPoints"] = intraday,
                     ["dailyClosingHistory"] = daily
                 });
             }
@@ -230,6 +281,19 @@ namespace StockSim.Core.Persistence
                         {
                             Hour = GetInt(hp, "hour", 10),
                             Price = GetDouble(hp, "price", 1.00d)
+                        });
+                    }
+                }
+
+                if (TryGetList(d, "todayIntradayPoints", out var intraday))
+                {
+                    for (int j = 0; j < intraday.Count; j++)
+                    {
+                        if (!(intraday[j] is Dictionary<string, object> ip)) continue;
+                        c.TodayIntradayPoints.Add(new IntradayPointSaveDto
+                        {
+                            InGameSeconds = GetDouble(ip, "inGameSeconds", 36000.0d),
+                            Price = GetDouble(ip, "price", 1.00d)
                         });
                     }
                 }

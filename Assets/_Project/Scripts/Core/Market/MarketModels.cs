@@ -94,6 +94,24 @@ namespace StockSim.Core.Market
         public double StartingLoan { get; set; } = 10000.00d;
         public int StartingFamilyMood { get; set; } = 75;
 
+        // Household Survival & Demo Loop Settings (GDD v2.0 §7–§8, §11)
+        public double MonthlyBillPercentMin { get; set; } = 0.02d;
+        public double MonthlyBillPercentMax { get; set; } = 0.04d;
+        public double MonthlyBillMinUsd { get; set; } = 50.00d;
+        public double MonthlyBillMaxUsd { get; set; } = 100.00d;
+        public int MaxMissedBillsBeforeDefeat { get; set; } = 2;
+
+        public double MonthlyLoanInterestRate { get; set; } = 0.04d;
+        public int MaxMissedEmisBeforeDefeat { get; set; } = 2;
+
+        public int DailyMoodDecay { get; set; } = 3;
+        public int MissedBillMoodPenalty { get; set; } = 8;
+        public int MissedEmiMoodPenalty { get; set; } = 10;
+        public int DefaultGiftMoodBoost { get; set; } = 8;
+        public int MoodCollapseThreshold { get; set; } = 10;
+        public int MaxFamilyTimePerMemberPerDay { get; set; } = 1;
+        public int FamilyTimeMinutesPerAction { get; set; } = 60;
+
         public RiskTierBalance GetTierBalance(RiskTier tier)
         {
             switch (tier)
@@ -119,6 +137,18 @@ namespace StockSim.Core.Market
         public HourlyPricePoint(int hour, double price)
         {
             Hour = hour;
+            Price = price;
+        }
+    }
+
+    public struct IntradayPricePoint
+    {
+        public double InGameSeconds;
+        public double Price;
+
+        public IntradayPricePoint(double inGameSeconds, double price)
+        {
+            InGameSeconds = inGameSeconds;
             Price = price;
         }
     }
@@ -151,6 +181,7 @@ namespace StockSim.Core.Market
         public double AccumulatedNewsTargetImpact { get; set; }
 
         public List<HourlyPricePoint> TodayHourlyPoints { get; set; } = new List<HourlyPricePoint>(7);
+        public List<IntradayPricePoint> TodayIntradayPoints { get; set; } = new List<IntradayPricePoint>(128);
         public List<DailyClosingPrice> DailyClosingHistory { get; set; } = new List<DailyClosingPrice>();
 
         public double TodayChangeUsd => MathUtil.Round2(CurrentPrice - PreviousClose);

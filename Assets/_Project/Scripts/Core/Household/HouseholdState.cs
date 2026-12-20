@@ -51,6 +51,40 @@ namespace StockSim.Core.Household
             Daughter += delta;
         }
 
+        public int GetMood(FamilyMember member)
+        {
+            switch (member)
+            {
+                case FamilyMember.Father: return Father;
+                case FamilyMember.Wife: return Wife;
+                case FamilyMember.Daughter: return Daughter;
+                default: return Father;
+            }
+        }
+
+        public void ApplyDelta(FamilyMember member, int delta)
+        {
+            switch (member)
+            {
+                case FamilyMember.Father:
+                    Father += delta;
+                    break;
+                case FamilyMember.Wife:
+                    Wife += delta;
+                    break;
+                case FamilyMember.Daughter:
+                    Daughter += delta;
+                    break;
+            }
+        }
+
+        public void ApplyDeltaAll(int fatherDelta, int wifeDelta, int daughterDelta)
+        {
+            if (fatherDelta != 0) Father += fatherDelta;
+            if (wifeDelta != 0) Wife += wifeDelta;
+            if (daughterDelta != 0) Daughter += daughterDelta;
+        }
+
         private static int ClampMood(int value)
         {
             if (value < 0) return 0;
@@ -63,6 +97,12 @@ namespace StockSim.Core.Household
     {
         private double _availableCash;
         private double _outstandingLoan;
+        private double _overdueBillAmount;
+        private double _overdueEmiAmount;
+        private double _totalDividendsEarnedUsd;
+        private double _totalBillsPaidUsd;
+        private double _totalEmiPaidUsd;
+        private double _totalLoanPrincipalRepaidUsd;
 
         public double AvailableCash
         {
@@ -74,6 +114,42 @@ namespace StockSim.Core.Household
         {
             get => _outstandingLoan;
             set => _outstandingLoan = MathUtil.Round2(Math.Max(0.0d, value));
+        }
+
+        public double OverdueBillAmount
+        {
+            get => _overdueBillAmount;
+            set => _overdueBillAmount = MathUtil.Round2(Math.Max(0.0d, value));
+        }
+
+        public double OverdueEmiAmount
+        {
+            get => _overdueEmiAmount;
+            set => _overdueEmiAmount = MathUtil.Round2(Math.Max(0.0d, value));
+        }
+
+        public double TotalDividendsEarnedUsd
+        {
+            get => _totalDividendsEarnedUsd;
+            set => _totalDividendsEarnedUsd = MathUtil.Round2(Math.Max(0.0d, value));
+        }
+
+        public double TotalBillsPaidUsd
+        {
+            get => _totalBillsPaidUsd;
+            set => _totalBillsPaidUsd = MathUtil.Round2(Math.Max(0.0d, value));
+        }
+
+        public double TotalEmiPaidUsd
+        {
+            get => _totalEmiPaidUsd;
+            set => _totalEmiPaidUsd = MathUtil.Round2(Math.Max(0.0d, value));
+        }
+
+        public double TotalLoanPrincipalRepaidUsd
+        {
+            get => _totalLoanPrincipalRepaidUsd;
+            set => _totalLoanPrincipalRepaidUsd = MathUtil.Round2(Math.Max(0.0d, value));
         }
 
         public int MissedEmiCount { get; set; }

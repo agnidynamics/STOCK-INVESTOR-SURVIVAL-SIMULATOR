@@ -63,6 +63,22 @@ namespace StockSim.Data
         [SerializeField] private double startingLoan = 10000.00d;
         [SerializeField] private int startingFamilyMood = 75;
 
+        [Header("Household Survival & Demo Loop (GDD v2.0 §7-§8, §11)")]
+        [SerializeField] private double monthlyBillPercentMin = 0.02d;
+        [SerializeField] private double monthlyBillPercentMax = 0.04d;
+        [SerializeField] private double monthlyBillMinUsd = 50.00d;
+        [SerializeField] private double monthlyBillMaxUsd = 100.00d;
+        [SerializeField] private int maxMissedBillsBeforeDefeat = 2;
+        [SerializeField] private double monthlyLoanInterestRate = 0.04d;
+        [SerializeField] private int maxMissedEmisBeforeDefeat = 2;
+        [SerializeField] private int dailyMoodDecay = 3;
+        [SerializeField] private int missedBillMoodPenalty = 8;
+        [SerializeField] private int missedEmiMoodPenalty = 10;
+        [SerializeField] private int defaultGiftMoodBoost = 8;
+        [SerializeField] private int moodCollapseThreshold = 10;
+        [SerializeField] private int maxFamilyTimePerMemberPerDay = 1;
+        [SerializeField] private int familyTimeMinutesPerAction = 60;
+
         public RiskTierBalanceData SafeTier => safeTier;
         public RiskTierBalanceData SteadyTier => steadyTier;
         public RiskTierBalanceData RiskyTier => riskyTier;
@@ -87,6 +103,20 @@ namespace StockSim.Data
         public double StartingCash => startingCash;
         public double StartingLoan => startingLoan;
         public int StartingFamilyMood => startingFamilyMood;
+        public double MonthlyBillPercentMin => monthlyBillPercentMin;
+        public double MonthlyBillPercentMax => monthlyBillPercentMax;
+        public double MonthlyBillMinUsd => monthlyBillMinUsd;
+        public double MonthlyBillMaxUsd => monthlyBillMaxUsd;
+        public int MaxMissedBillsBeforeDefeat => maxMissedBillsBeforeDefeat;
+        public double MonthlyLoanInterestRate => monthlyLoanInterestRate;
+        public int MaxMissedEmisBeforeDefeat => maxMissedEmisBeforeDefeat;
+        public int DailyMoodDecay => dailyMoodDecay;
+        public int MissedBillMoodPenalty => missedBillMoodPenalty;
+        public int MissedEmiMoodPenalty => missedEmiMoodPenalty;
+        public int DefaultGiftMoodBoost => defaultGiftMoodBoost;
+        public int MoodCollapseThreshold => moodCollapseThreshold;
+        public int MaxFamilyTimePerMemberPerDay => maxFamilyTimePerMemberPerDay;
+        public int FamilyTimeMinutesPerAction => familyTimeMinutesPerAction;
 
         public void ApplySddDefaults()
         {
@@ -114,6 +144,25 @@ namespace StockSim.Data
             startingCash = 5000.00d;
             startingLoan = 10000.00d;
             startingFamilyMood = 75;
+            ApplySurvivalDefaults();
+        }
+
+        public void ApplySurvivalDefaults()
+        {
+            monthlyBillPercentMin = 0.02d;
+            monthlyBillPercentMax = 0.04d;
+            monthlyBillMinUsd = 50.00d;
+            monthlyBillMaxUsd = 100.00d;
+            maxMissedBillsBeforeDefeat = 2;
+            monthlyLoanInterestRate = 0.04d;
+            maxMissedEmisBeforeDefeat = 2;
+            dailyMoodDecay = 3;
+            missedBillMoodPenalty = 8;
+            missedEmiMoodPenalty = 10;
+            defaultGiftMoodBoost = 8;
+            moodCollapseThreshold = 10;
+            maxFamilyTimePerMemberPerDay = 1;
+            familyTimeMinutesPerAction = 60;
         }
 
         public MarketBalanceSettings ToCoreSettings()
@@ -143,7 +192,21 @@ namespace StockSim.Data
                 CursorSensitivity = cursorSensitivity,
                 StartingCash = startingCash,
                 StartingLoan = startingLoan,
-                StartingFamilyMood = startingFamilyMood
+                StartingFamilyMood = startingFamilyMood,
+                MonthlyBillPercentMin = monthlyBillPercentMin,
+                MonthlyBillPercentMax = monthlyBillPercentMax,
+                MonthlyBillMinUsd = monthlyBillMinUsd,
+                MonthlyBillMaxUsd = monthlyBillMaxUsd,
+                MaxMissedBillsBeforeDefeat = maxMissedBillsBeforeDefeat,
+                MonthlyLoanInterestRate = monthlyLoanInterestRate,
+                MaxMissedEmisBeforeDefeat = maxMissedEmisBeforeDefeat,
+                DailyMoodDecay = dailyMoodDecay,
+                MissedBillMoodPenalty = missedBillMoodPenalty,
+                MissedEmiMoodPenalty = missedEmiMoodPenalty,
+                DefaultGiftMoodBoost = defaultGiftMoodBoost,
+                MoodCollapseThreshold = moodCollapseThreshold,
+                MaxFamilyTimePerMemberPerDay = maxFamilyTimePerMemberPerDay,
+                FamilyTimeMinutesPerAction = familyTimeMinutesPerAction
             };
         }
     }

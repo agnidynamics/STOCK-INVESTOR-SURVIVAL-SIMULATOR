@@ -37,6 +37,7 @@ namespace StockSim.Core.Clock
         public bool MarketClosedToday { get; private set; }
         public double NextPricingTickSeconds { get; private set; }
         public int LastRecordedHour { get; private set; }
+        public bool LastRolloverWasAutoSleep { get; private set; }
 
         public bool IsWeekend => CurrentDate.DayOfWeek == DayOfWeek.Saturday || CurrentDate.DayOfWeek == DayOfWeek.Sunday;
         public bool IsWeekday => !IsWeekend;
@@ -119,8 +120,19 @@ namespace StockSim.Core.Clock
             }
 
             OnFamilyTimePassed?.Invoke();
-            RollOverToNextDay();
+            RollOverToNextDay(wasAutoSleep: false);
             return true;
+        }
+
+        public void SleepToNextMorning(double? pendingBreakingTriggerSeconds = null)
+        {
+            if (IsWeekday && !MarketClosedToday)
+            {
+                double secondsToClose = Math.Max(0.0d, MarketCloseSeconds - InGameSeconds);
+                AdvanceInGameSeconds(secondsToClose, pendingBreakingTriggerSeconds, allowAutoRollover: false);
+            }
+
+            RollOverToNextDay(wasAutoSleep: false);
         }
 
         public void AdvanceRealTime(double realDeltaSeconds, double? pendingBreakingTriggerSeconds = null)
@@ -130,7 +142,21 @@ namespace StockSim.Core.Clock
                 return;
             }
 
-            double remaining = realDeltaSeconds * _settings.BaseTimeScale * SpeedMultiplier;
+            double inGameDelta = realDeltaSeconds * _settings.BaseTimeScale * SpeedMultiplier;
+            AdvanceInGameSeconds(inGameDelta, pendingBreakingTriggerSeconds, allowAutoRollover: true);
+        }
+
+        public void AdvanceInGameSeconds(
+            double inGameSeconds,
+            double? pendingBreakingTriggerSeconds = null,
+            bool allowAutoRollover = true)
+        {
+            if (inGameSeconds <= 0.0d)
+            {
+                return;
+            }
+
+            double remaining = inGameSeconds;
 
             int safety = 0;
             while (remaining > Epsilon && safety++ < 20000)
@@ -144,7 +170,14 @@ namespace StockSim.Core.Clock
                     InGameSeconds = milestone;
                     remaining -= distance;
 
-                    ProcessMilestonesAtCurrentTime(pendingBreakingTriggerSeconds);
+                    ProcessMilestonesAtCurrentTime(pendingBreakingTriggerSeconds, allowAutoRollover);
+
+                    if (!allowAutoRollover && InGameSeconds >= DayEndSeconds - Epsilon)
+                    {
+                        InGameSeconds = DayEndSeconds;
+                        remaining = 0.0d;
+                        break;
+                    }
 
                     // Update pending trigger if it was just consumed so we don't spin on the same timestamp.
                     if (pendingBreakingTriggerSeconds.HasValue && InGameSeconds >= pendingBreakingTriggerSeconds.Value - Epsilon)
@@ -209,7 +242,7 @@ namespace StockSim.Core.Clock
             return next;
         }
 
-        private void ProcessMilestonesAtCurrentTime(double? pendingBreakingTriggerSeconds)
+        private void ProcessMilestonesAtCurrentTime(double? pendingBreakingTriggerSeconds, bool allowAutoRollover)
         {
             if (IsWeekday)
             {
@@ -271,9 +304,9 @@ namespace StockSim.Core.Clock
             }
 
             // 6. Auto day rollover at 11:00 PM
-            if (InGameSeconds >= DayEndSeconds - Epsilon)
+            if (allowAutoRollover && InGameSeconds >= DayEndSeconds - Epsilon)
             {
-                RollOverToNextDay();
+                RollOverToNextDay(wasAutoSleep: true);
             }
         }
 
@@ -289,8 +322,9 @@ namespace StockSim.Core.Clock
             }
         }
 
-        private void RollOverToNextDay()
+        private void RollOverToNextDay(bool wasAutoSleep)
         {
+            LastRolloverWasAutoSleep = wasAutoSleep;
             CurrentDate = CurrentDate.AddDays(1).Date;
             DayNumber++;
             InGameSeconds = DayStartSeconds;

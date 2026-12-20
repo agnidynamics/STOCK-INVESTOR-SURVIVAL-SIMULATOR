@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd1eba6b5b26e474ba268b7947f24caa, type: 3}
+  m_Name: ShopCatalogDatabase
+  m_EditorClassIdentifier: StockSim.Data::StockSim.Data.ShopCatalogDatabase
+  items:
+  - itemId: gift_daughter_stickers
+    displayName: Sticker & Coloring Pack
+    description: Colorful stickers and activity pages to brighten your daughter's day.
+    category: 1
+    priceUsd: 15
+    isOneTime: 0
+    fatherMoodBoost: 0
+    wifeMoodBoost: 0
+    daughterMoodBoost: 6
+    dailyMoodDecayReduction: 0
+  - itemId: gift_daughter_plush
+    displayName: Plush Teddy Bear
+    description: A soft bedtime teddy bear your daughter will love carrying around.
+    category: 1
+    priceUsd: 35
+    isOneTime: 0
+    fatherMoodBoost: 2
+    wifeMoodBoost: 0
+    daughterMoodBoost: 12
+    dailyMoodDecayReduction: 0
+  - itemId: gift_wife_flowers
+    displayName: Fresh Bouquet of Flowers
+    description: A bright seasonal bouquet to remind your wife how much you care.
+    category: 0
+    priceUsd: 30
+    isOneTime: 0
+    fatherMoodBoost: 2
+    wifeMoodBoost: 10
+    daughterMoodBoost: 0
+    dailyMoodDecayReduction: 0
+  - itemId: gift_wife_dinner
+    displayName: Home-Cooked Date Night Box
+    description: Ingredients and dessert for a cozy family dinner together.
+    category: 0
+    priceUsd: 60
+    isOneTime: 0
+    fatherMoodBoost: 5
+    wifeMoodBoost: 15
+    daughterMoodBoost: 4
+    dailyMoodDecayReduction: 0
+  - itemId: upgrade_reading_lamp
+    displayName: Warm Living Room Lamp
+    description: Soft ambient lighting that makes evenings at home more comforting.
+    category: 2
+    priceUsd: 120
+    isOneTime: 1
+    fatherMoodBoost: 5
+    wifeMoodBoost: 5
+    daughterMoodBoost: 5
+    dailyMoodDecayReduction: 1
+  - itemId: upgrade_board_games
+    displayName: Family Board Game Collection
+    description: Classic tabletop games for laughter-filled family evenings.
+    category: 2
+    priceUsd: 180
+    isOneTime: 1
+    fatherMoodBoost: 6
+    wifeMoodBoost: 8
+    daughterMoodBoost: 10
+    dailyMoodDecayReduction: 1
+  - itemId: upgrade_smart_tv
+    displayName: 43" Family Smart TV
+    description: A crisp living room screen for weekend movie nights together.
+    category: 2
+    priceUsd: 450
+    isOneTime: 1
+    fatherMoodBoost: 8
+    wifeMoodBoost: 10
+    daughterMoodBoost: 12
+    dailyMoodDecayReduction: 1

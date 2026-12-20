@@ -78,6 +78,7 @@ namespace StockSim.Core.Market
                 }
 
                 state.TodayHourlyPoints.Clear();
+                state.TodayIntradayPoints.Clear();
                 state.AffectedByMorningNews = false;
                 state.MorningFadeOccurred = false;
                 state.HasNewsImpactToday = false;
@@ -179,12 +180,16 @@ namespace StockSim.Core.Market
         {
             for (int i = 0; i < _companies.Count; i++)
             {
-                _companies[i].CurrentPrice = _companies[i].OpenPrice;
+                CompanyRuntimeState state = _companies[i];
+                state.CurrentPrice = state.OpenPrice;
+                state.TodayIntradayPoints.Clear();
+                state.TodayIntradayPoints.Add(new IntradayPricePoint(GameClock.MarketOpenSeconds, state.OpenPrice));
             }
         }
 
         public void StepPricingTick(double currentInGameSeconds)
         {
+            double clampedSec = MathUtil.Clamp(currentInGameSeconds, GameClock.MarketOpenSeconds, GameClock.MarketCloseSeconds);
             double t = MathUtil.Clamp01(
                 (currentInGameSeconds - GameClock.MarketOpenSeconds) / GameClock.MarketDurationSeconds);
 
@@ -192,7 +197,9 @@ namespace StockSim.Core.Market
             {
                 for (int i = 0; i < _companies.Count; i++)
                 {
-                    _companies[i].CurrentPrice = _companies[i].TargetPrice;
+                    CompanyRuntimeState state = _companies[i];
+                    state.CurrentPrice = state.TargetPrice;
+                    AppendIntradayPoint(state, GameClock.MarketCloseSeconds, state.CurrentPrice);
                 }
                 return;
             }
@@ -211,6 +218,7 @@ namespace StockSim.Core.Market
                 double noise = _rng.NextRange(-noiseAmp, noiseAmp);
 
                 state.CurrentPrice = MathUtil.EnforcePriceFloor(state.CurrentPrice + drift + noise);
+                AppendIntradayPoint(state, clampedSec, state.CurrentPrice);
             }
         }
 
@@ -242,7 +250,33 @@ namespace StockSim.Core.Market
             {
                 CompanyRuntimeState state = _companies[i];
                 state.CurrentPrice = state.TargetPrice;
+                AppendIntradayPoint(state, GameClock.MarketCloseSeconds, state.TargetPrice);
                 state.DailyClosingHistory.Add(new DailyClosingPrice(dayNumber, dateIso, state.CurrentPrice));
+            }
+        }
+
+        private static void AppendIntradayPoint(CompanyRuntimeState state, double inGameSeconds, double price)
+        {
+            List<IntradayPricePoint> list = state.TodayIntradayPoints;
+            if (list.Count == 0)
+            {
+                list.Add(new IntradayPricePoint(GameClock.MarketOpenSeconds, state.OpenPrice));
+            }
+
+            if (inGameSeconds <= GameClock.MarketOpenSeconds + 1e-3d)
+            {
+                // Never overwrite the 10:00 AM OpenPrice anchor.
+                return;
+            }
+
+            IntradayPricePoint last = list[list.Count - 1];
+            if (Math.Abs(inGameSeconds - last.InGameSeconds) <= 1e-3d)
+            {
+                list[list.Count - 1] = new IntradayPricePoint(last.InGameSeconds, price);
+            }
+            else if (inGameSeconds > last.InGameSeconds)
+            {
+                list.Add(new IntradayPricePoint(inGameSeconds, price));
             }
         }
 

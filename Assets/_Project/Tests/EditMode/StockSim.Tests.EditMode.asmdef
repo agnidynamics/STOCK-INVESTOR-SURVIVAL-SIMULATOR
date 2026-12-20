@@ -4,6 +4,7 @@
     "references": [
         "StockSim.Core",
         "StockSim.Data",
+        "StockSim.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

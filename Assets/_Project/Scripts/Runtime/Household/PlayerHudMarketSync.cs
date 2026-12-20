@@ -119,6 +119,15 @@ namespace StockSim.Runtime.Household
 
             SyncDateTime();
             SyncFinances();
+            SyncMoods();
+        }
+
+        public void SyncMoods()
+        {
+            if (sessionController == null || !sessionController.IsInitialized || hudController == null)
+            {
+                return;
+            }
 
             FamilyMoodState moods = sessionController.Session.FamilyMood;
             hudController.SetMoods(moods.Father, moods.Wife, moods.Daughter);
@@ -159,6 +168,11 @@ namespace StockSim.Runtime.Household
                 sessionController.OnSessionInitialized += SyncAll;
                 sessionController.OnClockUpdated += SyncDateTime;
                 sessionController.OnPortfolioOrCashChanged += SyncFinances;
+                sessionController.OnFamilyMoodChanged += SyncMoods;
+                sessionController.OnSleepRolloverCompleted += HandleSleepRolloverCompleted;
+                sessionController.OnBillProcessed += HandleBillOrEmiUpdated;
+                sessionController.OnEmiProcessed += HandleEmiUpdated;
+                sessionController.OnShopItemPurchased += HandleShopItemPurchased;
             }
 
             if (interactionCoordinator != null)
@@ -181,6 +195,11 @@ namespace StockSim.Runtime.Household
                 sessionController.OnSessionInitialized -= SyncAll;
                 sessionController.OnClockUpdated -= SyncDateTime;
                 sessionController.OnPortfolioOrCashChanged -= SyncFinances;
+                sessionController.OnFamilyMoodChanged -= SyncMoods;
+                sessionController.OnSleepRolloverCompleted -= HandleSleepRolloverCompleted;
+                sessionController.OnBillProcessed -= HandleBillOrEmiUpdated;
+                sessionController.OnEmiProcessed -= HandleEmiUpdated;
+                sessionController.OnShopItemPurchased -= HandleShopItemPurchased;
             }
 
             if (interactionCoordinator != null)
@@ -189,6 +208,29 @@ namespace StockSim.Runtime.Household
             }
 
             _isSubscribed = false;
+        }
+
+        private void HandleSleepRolloverCompleted(SleepRolloverSummary summary)
+        {
+            SyncAll();
+        }
+
+        private void HandleBillOrEmiUpdated(MonthlyBillEvent evt)
+        {
+            SyncFinances();
+            SyncMoods();
+        }
+
+        private void HandleEmiUpdated(MonthlyEmiEvent evt)
+        {
+            SyncFinances();
+            SyncMoods();
+        }
+
+        private void HandleShopItemPurchased(ShopItemDefinition item)
+        {
+            SyncFinances();
+            SyncMoods();
         }
 
         private void HandleTradingModeChanged(bool inTradingMode)

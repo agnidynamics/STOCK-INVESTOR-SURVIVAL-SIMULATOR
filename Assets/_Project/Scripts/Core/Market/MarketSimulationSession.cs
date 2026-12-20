@@ -15,6 +15,7 @@ namespace StockSim.Core.Market
         private readonly IRandomSource _rng;
         private readonly SeededRandomSource _seededRng;
         private bool _hasStarted;
+        private DividendPayoutSummary _pendingMorningDividends;
 
         public GameClock Clock { get; }
         public NewsScheduler NewsScheduler { get; }
@@ -23,6 +24,9 @@ namespace StockSim.Core.Market
         public DividendService DividendService { get; }
         public HouseholdFinancialState Financials { get; }
         public FamilyMoodState FamilyMood { get; }
+        public HouseholdSurvivalState SurvivalState { get; }
+        public HouseholdSurvivalService Survival { get; }
+        public SleepRolloverSummary LastSleepSummary { get; private set; }
 
         public MarketBalanceSettings Settings => _settings;
 
@@ -40,7 +44,8 @@ namespace StockSim.Core.Market
             IReadOnlyList<NewsEntryData> breakingNews,
             IRandomSource rng = null,
             DateTime? startDate = null,
-            bool startInitialDay = true)
+            bool startInitialDay = true,
+            IReadOnlyList<ShopItemDefinition> shopCatalog = null)
         {
             _settings = settings ?? MarketBalanceSettings.CreateDefault();
             _rng = rng ?? new SeededRandomSource();
@@ -55,6 +60,8 @@ namespace StockSim.Core.Market
             DividendService = new DividendService();
             Financials = new HouseholdFinancialState(_settings.StartingCash, _settings.StartingLoan, 0, 0);
             FamilyMood = new FamilyMoodState(_settings.StartingFamilyMood);
+            SurvivalState = new HouseholdSurvivalState();
+            Survival = new HouseholdSurvivalService(_settings, Financials, FamilyMood, SurvivalState, _rng, shopCatalog);
 
             SubscribeClockEvents();
 
@@ -85,6 +92,60 @@ namespace StockSim.Core.Market
         public bool PassTimeWithFamily()
         {
             return Clock.PassTimeWithFamily();
+        }
+
+        public SleepRolloverSummary SleepToNextMorning()
+        {
+            double? pendingTrigger = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            Clock.SleepToNextMorning(pendingTrigger);
+            return LastSleepSummary;
+        }
+
+        public HouseholdActionResult PassTimeWithFamily(FamilyMember target, int minutes = 60)
+        {
+            HouseholdActionResult canDo = Survival.CanSpendFamilyTime(target);
+            if (!canDo.Success)
+            {
+                return canDo;
+            }
+
+            double inGameDelta = Math.Max(0, minutes) * 60.0d;
+            double? pendingTrigger = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            if (inGameDelta > 0.0d)
+            {
+                // Cap at 11:00 PM curfew without triggering unrequested rollover.
+                double maxAdvance = Math.Max(0.0d, GameClock.DayEndSeconds - Clock.InGameSeconds);
+                Clock.AdvanceInGameSeconds(Math.Min(inGameDelta, maxAdvance), pendingTrigger, allowAutoRollover: false);
+            }
+
+            return Survival.RecordFamilyTime(target);
+        }
+
+        public HouseholdActionResult PurchaseShopItem(string itemId)
+        {
+            return Survival.PurchaseShopItem(itemId);
+        }
+
+        public HouseholdActionResult RepayLoanPrincipal(double amount)
+        {
+            double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
+            return Survival.RepayLoanPrincipal(amount, Clock.CurrentDate, Clock.DayNumber, portfolioValue);
+        }
+
+        public HouseholdActionResult PayOverdueBill()
+        {
+            return Survival.PayOverdueBill();
+        }
+
+        public HouseholdActionResult PayOverdueEmi()
+        {
+            return Survival.PayOverdueEmi();
+        }
+
+        public RunSummarySnapshot GetRunSummary()
+        {
+            double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
+            return Survival.BuildRunSummary(Clock.CurrentDate, Clock.DayNumber, portfolioValue);
         }
 
         public TradeResult BuyShares(string companyId, int quantity)
@@ -139,9 +200,15 @@ namespace StockSim.Core.Market
 
             var dto = new SaveDataDto
             {
-                SchemaVersion = 1,
+                SchemaVersion = 2,
                 AvailableCash = Financials.AvailableCash,
                 OutstandingLoan = Financials.OutstandingLoan,
+                OverdueBillAmount = Financials.OverdueBillAmount,
+                OverdueEmiAmount = Financials.OverdueEmiAmount,
+                TotalDividendsEarnedUsd = Financials.TotalDividendsEarnedUsd,
+                TotalBillsPaidUsd = Financials.TotalBillsPaidUsd,
+                TotalEmiPaidUsd = Financials.TotalEmiPaidUsd,
+                TotalLoanPrincipalRepaidUsd = Financials.TotalLoanPrincipalRepaidUsd,
                 MissedEmiCount = Financials.MissedEmiCount,
                 MissedBillCount = Financials.MissedBillCount,
                 FamilyMood = new FamilyMoodDto
@@ -150,6 +217,16 @@ namespace StockSim.Core.Market
                     Wife = FamilyMood.Wife,
                     Daughter = FamilyMood.Daughter
                 },
+                PurchasedItemIds = new List<string>(SurvivalState.PurchasedItemIds),
+                DailyFamilyTimeUses = new DailyFamilyTimeUsesDto
+                {
+                    Father = SurvivalState.FatherUsesToday,
+                    Wife = SurvivalState.WifeUsesToday,
+                    Daughter = SurvivalState.DaughterUsesToday
+                },
+                RunOutcomeState = (int)SurvivalState.RunOutcome,
+                DefeatReason = (int)SurvivalState.DefeatReason,
+                DemoMilestoneReached = SurvivalState.DemoMilestoneReached,
                 RngState = _seededRng != null ? _seededRng.State.ToString(CultureInfo.InvariantCulture) : "0",
                 Clock = new ClockSaveDto
                 {
@@ -203,6 +280,15 @@ namespace StockSim.Core.Market
                     });
                 }
 
+                for (int j = 0; j < c.TodayIntradayPoints.Count; j++)
+                {
+                    cDto.TodayIntradayPoints.Add(new IntradayPointSaveDto
+                    {
+                        InGameSeconds = c.TodayIntradayPoints[j].InGameSeconds,
+                        Price = c.TodayIntradayPoints[j].Price
+                    });
+                }
+
                 for (int j = 0; j < c.DailyClosingHistory.Count; j++)
                 {
                     cDto.DailyClosingHistory.Add(new DailyCloseSaveDto
@@ -236,6 +322,12 @@ namespace StockSim.Core.Market
 
             Financials.AvailableCash = dto.AvailableCash;
             Financials.OutstandingLoan = dto.OutstandingLoan;
+            Financials.OverdueBillAmount = dto.OverdueBillAmount;
+            Financials.OverdueEmiAmount = dto.OverdueEmiAmount;
+            Financials.TotalDividendsEarnedUsd = dto.TotalDividendsEarnedUsd;
+            Financials.TotalBillsPaidUsd = dto.TotalBillsPaidUsd;
+            Financials.TotalEmiPaidUsd = dto.TotalEmiPaidUsd;
+            Financials.TotalLoanPrincipalRepaidUsd = dto.TotalLoanPrincipalRepaidUsd;
             Financials.MissedEmiCount = dto.MissedEmiCount;
             Financials.MissedBillCount = dto.MissedBillCount;
 
@@ -245,6 +337,26 @@ namespace StockSim.Core.Market
                 FamilyMood.Wife = dto.FamilyMood.Wife;
                 FamilyMood.Daughter = dto.FamilyMood.Daughter;
             }
+
+            SurvivalState.ReplacePurchasedItems(dto.PurchasedItemIds);
+            if (dto.DailyFamilyTimeUses != null)
+            {
+                SurvivalState.FatherUsesToday = dto.DailyFamilyTimeUses.Father;
+                SurvivalState.WifeUsesToday = dto.DailyFamilyTimeUses.Wife;
+                SurvivalState.DaughterUsesToday = dto.DailyFamilyTimeUses.Daughter;
+            }
+            else
+            {
+                SurvivalState.ResetDailyCounters();
+            }
+
+            SurvivalState.RunOutcome = Enum.IsDefined(typeof(RunOutcomeState), dto.RunOutcomeState)
+                ? (RunOutcomeState)dto.RunOutcomeState
+                : RunOutcomeState.Active;
+            SurvivalState.DefeatReason = Enum.IsDefined(typeof(DefeatReason), dto.DefeatReason)
+                ? (DefeatReason)dto.DefeatReason
+                : DefeatReason.None;
+            SurvivalState.DemoMilestoneReached = dto.DemoMilestoneReached;
 
             if (_seededRng != null && ulong.TryParse(dto.RngState, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong parsedState) && parsedState != 0UL)
             {
@@ -307,6 +419,17 @@ namespace StockSim.Core.Market
                         }
                     }
 
+                    state.TodayIntradayPoints.Clear();
+                    if (cDto.TodayIntradayPoints != null)
+                    {
+                        for (int j = 0; j < cDto.TodayIntradayPoints.Count; j++)
+                        {
+                            state.TodayIntradayPoints.Add(new IntradayPricePoint(
+                                cDto.TodayIntradayPoints[j].InGameSeconds,
+                                cDto.TodayIntradayPoints[j].Price));
+                        }
+                    }
+
                     state.DailyClosingHistory.Clear();
                     if (cDto.DailyClosingHistory != null)
                     {
@@ -355,11 +478,24 @@ namespace StockSim.Core.Market
                 PricingEngine.CompaniesById,
                 ref cash);
             Financials.AvailableCash = cash;
+            _pendingMorningDividends = summary;
             OnDividendsPaid?.Invoke(summary);
         }
 
         private void HandleDayStarted(DateTime date, int dayNumber, bool isWeekday)
         {
+            if (dayNumber > 1)
+            {
+                double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
+                LastSleepSummary = Survival.ProcessNewMorning(
+                    date,
+                    dayNumber,
+                    Clock.LastRolloverWasAutoSleep,
+                    _pendingMorningDividends,
+                    portfolioValue);
+                _pendingMorningDividends = null;
+            }
+
             if (isWeekday)
             {
                 NewsEntryData morning = NewsScheduler.OnNewDay(date, true);

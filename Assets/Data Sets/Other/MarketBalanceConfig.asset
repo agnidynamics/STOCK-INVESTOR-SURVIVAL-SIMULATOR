@@ -48,3 +48,17 @@ MonoBehaviour:
   startingCash: 5000
   startingLoan: 10000
   startingFamilyMood: 75
+  monthlyBillPercentMin: 0.02
+  monthlyBillPercentMax: 0.04
+  monthlyBillMinUsd: 50
+  monthlyBillMaxUsd: 100
+  maxMissedBillsBeforeDefeat: 2
+  monthlyLoanInterestRate: 0.04
+  maxMissedEmisBeforeDefeat: 2
+  dailyMoodDecay: 3
+  missedBillMoodPenalty: 8
+  missedEmiMoodPenalty: 10
+  defaultGiftMoodBoost: 8
+  moodCollapseThreshold: 10
+  maxFamilyTimePerMemberPerDay: 1
+  familyTimeMinutesPerAction: 60

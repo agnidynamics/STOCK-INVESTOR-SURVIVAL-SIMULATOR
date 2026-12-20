@@ -55,7 +55,19 @@ namespace StockSim.Runtime.Workstation.Graph
         public GraphDisplayMode CurrentMode { get; private set; } = GraphDisplayMode.Intraday;
         public Color CurrentLineColor { get; private set; } = new Color(0.18f, 0.90f, 0.55f, 1f);
         public double ReferencePrice { get; private set; }
+        public double YMin => _yMin;
+        public double YMax => _yMax;
         public int PlottedPointCount => _samples.Count;
+        public double FirstSamplePrice => _samples.Count > 0 ? _samples[0].price : 0.0d;
+        public Vector2 FirstSampleNormalized
+        {
+            get
+            {
+                if (_samples.Count == 0) return Vector2.zero;
+                double ny = (_yMax > _yMin) ? (_samples[0].price - _yMin) / (_yMax - _yMin) : 0.5d;
+                return new Vector2(_samples[0].x, Mathf.Clamp01((float)ny));
+            }
+        }
         public bool IsShowingWaitingState { get; private set; }
 
         protected override void Awake()
@@ -91,10 +103,14 @@ namespace StockSim.Runtime.Workstation.Graph
 
             SetIntradayXLabels();
 
+            double openPrice = ResolveValidPrice(state.OpenPrice, state.PreviousClose, state.Definition.InitialSharePrice);
+            double prevClose = ResolveValidPrice(state.PreviousClose, state.Definition.InitialSharePrice, openPrice);
+            double currentPrice = ResolveValidPrice(state.CurrentPrice, openPrice, prevClose);
+
             if (!isWeekday)
             {
                 IsShowingWaitingState = true;
-                ReferencePrice = state.PreviousClose;
+                ReferencePrice = prevClose;
                 CurrentLineColor = InvestorProTheme.NeutralSlate;
                 ComputeYRange(ReferencePrice);
                 SetOverlayMessage("Weekend  -  Market Closed. Trading resumes Monday at 10:00 AM.");
@@ -102,14 +118,15 @@ namespace StockSim.Runtime.Workstation.Graph
                 return;
             }
 
-            bool hasPoints = state.TodayHourlyPoints != null && state.TodayHourlyPoints.Count > 0;
-            if (!isMarketOpen && !marketClosedToday && !hasPoints)
+            bool hasIntraday = state.TodayIntradayPoints != null && state.TodayIntradayPoints.Count > 0;
+            bool hasHourly = state.TodayHourlyPoints != null && state.TodayHourlyPoints.Count > 0;
+            if (!isMarketOpen && !marketClosedToday && !hasIntraday && !hasHourly)
             {
                 IsShowingWaitingState = true;
-                ReferencePrice = state.PreviousClose;
+                ReferencePrice = prevClose;
                 CurrentLineColor = InvestorProTheme.NeutralSlate;
                 ComputeYRange(ReferencePrice);
-                SetOverlayMessage($"Pre-Market  -  Opens at 10:00 AM  (Prev Close: {InvestorProTheme.FormatCurrency(state.PreviousClose)})");
+                SetOverlayMessage($"Pre-Market  -  Opens at 10:00 AM  (Prev Close: {InvestorProTheme.FormatCurrency(prevClose)})");
                 SetVerticesDirty();
                 return;
             }
@@ -117,39 +134,74 @@ namespace StockSim.Runtime.Workstation.Graph
             IsShowingWaitingState = false;
             SetOverlayMessage(string.Empty);
 
-            // Recorded hourly points (10 AM..4 PM)
-            if (hasPoints)
+            // Always anchor point 0 strictly at (10:00 AM, OpenPrice) directly on the reference line.
+            _samples.Add(new NormalizedSample(0f, openPrice));
+
+            if (hasIntraday)
             {
+                for (int i = 0; i < state.TodayIntradayPoints.Count; i++)
+                {
+                    IntradayPricePoint pt = state.TodayIntradayPoints[i];
+                    if (!IsValidPrice(pt.Price)) continue;
+
+                    float nx = Mathf.Clamp01(
+                        (float)((pt.InGameSeconds - GameClock.MarketOpenSeconds) / GameClock.MarketDurationSeconds));
+                    if (nx <= 0.0001f) continue;
+
+                    NormalizedSample last = _samples[_samples.Count - 1];
+                    if (nx < last.x) continue;
+
+                    if (nx - last.x < 0.0005f && _samples.Count > 1)
+                    {
+                        _samples[_samples.Count - 1] = new NormalizedSample(last.x, pt.Price);
+                    }
+                    else
+                    {
+                        _samples.Add(new NormalizedSample(nx, pt.Price));
+                    }
+                }
+            }
+            else if (hasHourly)
+            {
+                // Fallback for legacy saves that only stored hourly points.
                 for (int i = 0; i < state.TodayHourlyPoints.Count; i++)
                 {
                     HourlyPricePoint pt = state.TodayHourlyPoints[i];
+                    if (!IsValidPrice(pt.Price)) continue;
+
                     float nx = Mathf.Clamp01((pt.Hour - 10f) / 6f);
-                    _samples.Add(new NormalizedSample(nx, pt.Price));
+                    if (nx <= 0.0001f) continue;
+
+                    NormalizedSample last = _samples[_samples.Count - 1];
+                    if (nx > last.x + 0.0005f)
+                    {
+                        _samples.Add(new NormalizedSample(nx, pt.Price));
+                    }
                 }
             }
-            else
-            {
-                _samples.Add(new NormalizedSample(0f, state.OpenPrice));
-            }
 
-            // Append live point during active market hours
+            // Append or update the live tip without ever overwriting the (0, OpenPrice) anchor.
             if (isMarketOpen)
             {
                 float liveX = Mathf.Clamp01(
                     (float)((currentInGameSeconds - GameClock.MarketOpenSeconds) / GameClock.MarketDurationSeconds));
-                if (_samples.Count == 0 || liveX > _samples[_samples.Count - 1].x + 0.002f)
+                NormalizedSample last = _samples[_samples.Count - 1];
+                if (liveX > last.x + 0.0005f)
                 {
-                    _samples.Add(new NormalizedSample(liveX, state.CurrentPrice));
+                    _samples.Add(new NormalizedSample(liveX, currentPrice));
                 }
-                else
+                else if (_samples.Count > 1)
                 {
-                    // Update tip cleanly if we are right on top of the latest hour
-                    _samples[_samples.Count - 1] = new NormalizedSample(_samples[_samples.Count - 1].x, state.CurrentPrice);
+                    _samples[_samples.Count - 1] = new NormalizedSample(last.x, currentPrice);
                 }
             }
+            else if (marketClosedToday && _samples[_samples.Count - 1].x < 0.999f)
+            {
+                _samples.Add(new NormalizedSample(1f, currentPrice));
+            }
 
-            ReferencePrice = state.OpenPrice;
-            CurrentLineColor = state.CurrentPrice >= state.OpenPrice
+            ReferencePrice = openPrice;
+            CurrentLineColor = currentPrice >= openPrice
                 ? InvestorProTheme.PositiveGreen
                 : InvestorProTheme.NegativeRed;
 
@@ -173,7 +225,7 @@ namespace StockSim.Runtime.Workstation.Graph
             IsShowingWaitingState = false;
             SetOverlayMessage(string.Empty);
 
-            double initialPrice = state.Definition.InitialSharePrice;
+            double initialPrice = ResolveValidPrice(state.Definition.InitialSharePrice, state.PreviousClose, 1.0d);
             var points = new List<(string label, double price)>();
             points.Add(("Start", initialPrice));
 
@@ -182,13 +234,16 @@ namespace StockSim.Runtime.Workstation.Graph
                 for (int i = 0; i < state.DailyClosingHistory.Count; i++)
                 {
                     DailyClosingPrice dc = state.DailyClosingHistory[i];
+                    if (!IsValidPrice(dc.ClosePrice)) continue;
                     points.Add(($"D{dc.DayNumber}", dc.ClosePrice));
                 }
             }
-            else
+
+            if (points.Count == 1)
             {
                 // Day 1 before first 4 PM close: plot baseline to live current price
-                points.Add(("Today", state.CurrentPrice));
+                double livePrice = ResolveValidPrice(state.CurrentPrice, state.OpenPrice, initialPrice);
+                points.Add(("Today", livePrice));
             }
 
             int n = points.Count;
@@ -212,19 +267,37 @@ namespace StockSim.Runtime.Workstation.Graph
 
         private void ComputeYRange(double refPrice)
         {
-            double minRaw = refPrice;
-            double maxRaw = refPrice;
+            double safeRef = IsValidPrice(refPrice) ? refPrice : 1.0d;
+            double minRaw = safeRef;
+            double maxRaw = safeRef;
 
             for (int i = 0; i < _samples.Count; i++)
             {
                 double p = _samples[i].price;
+                if (!IsValidPrice(p)) continue;
                 if (p < minRaw) minRaw = p;
                 if (p > maxRaw) maxRaw = p;
             }
 
-            double span = Math.Max(0.05d, maxRaw - minRaw);
-            _yMin = Math.Max(0.0d, minRaw - span * 0.10d);
-            _yMax = maxRaw + span * 0.10d;
+            // Guarantee at least +/- 1.5% vertical span around ReferencePrice so early-morning moves
+            // stay cleanly centered on the reference line instead of stretching corner-to-corner.
+            double minHalfSpan = Math.Max(0.05d, safeRef * 0.015d);
+            double minAllowed = safeRef - minHalfSpan;
+            double maxAllowed = safeRef + minHalfSpan;
+
+            if (minRaw < minAllowed || maxRaw > maxAllowed)
+            {
+                double span = Math.Max(minHalfSpan * 2.0d, maxRaw - minRaw);
+                double pad = span * 0.10d;
+                _yMin = Math.Max(0.01d, Math.Min(minRaw, minAllowed) - pad);
+                _yMax = Math.Max(maxRaw, maxAllowed) + pad;
+            }
+            else
+            {
+                _yMin = Math.Max(0.01d, minAllowed);
+                _yMax = maxAllowed;
+            }
+
             if (_yMax <= _yMin + 0.01d) _yMax = _yMin + 0.10d;
 
             if (yAxisLabels != null && yAxisLabels.Length > 0)
@@ -238,6 +311,19 @@ namespace StockSim.Runtime.Workstation.Graph
                     yAxisLabels[i].text = InvestorProTheme.FormatCurrency(val);
                 }
             }
+        }
+
+        private static bool IsValidPrice(double price)
+        {
+            return price > 0.0d && !double.IsNaN(price) && !double.IsInfinity(price);
+        }
+
+        private static double ResolveValidPrice(double primary, double fallback1, double fallback2)
+        {
+            if (IsValidPrice(primary)) return primary;
+            if (IsValidPrice(fallback1)) return fallback1;
+            if (IsValidPrice(fallback2)) return fallback2;
+            return 1.0d;
         }
 
         private void SetIntradayXLabels()
@@ -342,41 +428,60 @@ namespace StockSim.Runtime.Workstation.Graph
                 return;
             }
 
-            // Map points to pixel coords
+            // Map points to pixel coords clamped strictly inside plot rect
             var pts = new Vector2[_samples.Count];
             for (int i = 0; i < _samples.Count; i++)
             {
-                float px = x0 + _samples[i].x * w;
+                float px = Mathf.Clamp(x0 + Mathf.Clamp01(_samples[i].x) * w, x0, x1);
                 float py = MapPriceY(_samples[i].price, y0, h);
                 pts[i] = new Vector2(px, py);
             }
 
             // 3. Translucent vertical gradient area fill underneath polyline
             Color topFill = new Color(CurrentLineColor.r, CurrentLineColor.g, CurrentLineColor.b, 0.22f);
-            Color botFill = new Color(CurrentLineColor.r, CurrentLineColor.g, CurrentLineColor.b, 0.015f);
+            Color botFill = new Color(CurrentLineColor.r, CurrentLineColor.g, CurrentLineColor.b, 0.01f);
             for (int i = 0; i < pts.Length - 1; i++)
             {
                 Vector2 a = pts[i];
                 Vector2 b = pts[i + 1];
+                if (b.x - a.x < 0.01f) continue;
                 AddGradientQuad(vh, new Vector2(a.x, y0), new Vector2(b.x, y0), b, a, botFill, botFill, topFill, topFill);
             }
 
-            // 4. Polyline segments
+            // 4. Polyline segments (+ subtle join discs for clean bends when point count is modest)
             float halfThick = lineThickness * 0.5f;
             for (int i = 0; i < pts.Length - 1; i++)
             {
                 AddSegment(vh, pts[i], pts[i + 1], halfThick, CurrentLineColor);
+                if (i > 0 && pts.Length <= 80)
+                {
+                    AddDisc(vh, pts[i], halfThick, CurrentLineColor, 6);
+                }
             }
 
             // 5. Point markers + highlight dot on latest point
-            for (int i = 0; i < pts.Length; i++)
+            if (CurrentMode == GraphDisplayMode.Lifetime)
             {
-                bool isLast = i == pts.Length - 1;
-                float radius = isLast ? 6.5f : 3.5f;
-                AddDisc(vh, pts[i], radius, isLast ? Color.white : CurrentLineColor, 10);
-                if (isLast)
+                for (int i = 0; i < pts.Length; i++)
                 {
-                    AddDisc(vh, pts[i], 4.0f, CurrentLineColor, 10);
+                    bool isLast = i == pts.Length - 1;
+                    float radius = isLast ? 6.5f : 3.5f;
+                    AddDisc(vh, pts[i], radius, isLast ? Color.white : CurrentLineColor, 10);
+                    if (isLast)
+                    {
+                        AddDisc(vh, pts[i], 4.0f, CurrentLineColor, 10);
+                    }
+                }
+            }
+            else if (pts.Length > 0)
+            {
+                // Intraday: clean anchor dot at 10:00 AM open + live tip highlight dot.
+                AddDisc(vh, pts[0], 4.0f, CurrentLineColor, 10);
+                if (pts.Length > 1)
+                {
+                    Vector2 tip = pts[pts.Length - 1];
+                    AddDisc(vh, tip, 6.5f, Color.white, 10);
+                    AddDisc(vh, tip, 4.0f, CurrentLineColor, 10);
                 }
             }
         }
