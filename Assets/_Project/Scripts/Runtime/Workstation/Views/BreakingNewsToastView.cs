@@ -52,16 +52,24 @@ namespace StockSim.Runtime.Workstation.Views
 
             if (sectorsSummaryText != null)
             {
-                var parts = new List<string>();
-                for (int i = 0; i < result.Entry.PositiveSectors.Count; i++)
+                if (result.Entry.IsCompanyCatalyst && !string.IsNullOrEmpty(result.Entry.TargetTicker))
                 {
-                    parts.Add($"+{result.Entry.PositiveSectors[i].ToDisplayName()}");
+                    string dir = result.Entry.IsPositiveCatalyst ? "Positive Catalyst" : "Negative Catalyst";
+                    sectorsSummaryText.text = $"Company: {result.Entry.TargetTicker} | {result.Entry.TargetSector.ToDisplayName()} ({dir})";
                 }
-                for (int i = 0; i < result.Entry.NegativeSectors.Count; i++)
+                else
                 {
-                    parts.Add($"-{result.Entry.NegativeSectors[i].ToDisplayName()}");
+                    var parts = new List<string>();
+                    for (int i = 0; i < result.Entry.PositiveSectors.Count; i++)
+                    {
+                        parts.Add($"+{result.Entry.PositiveSectors[i].ToDisplayName()}");
+                    }
+                    for (int i = 0; i < result.Entry.NegativeSectors.Count; i++)
+                    {
+                        parts.Add($"-{result.Entry.NegativeSectors[i].ToDisplayName()}");
+                    }
+                    sectorsSummaryText.text = parts.Count > 0 ? $"Affected: {string.Join(", ", parts)}" : string.Empty;
                 }
-                sectorsSummaryText.text = parts.Count > 0 ? $"Affected: {string.Join(", ", parts)}" : string.Empty;
             }
 
             gameObject.SetActive(true);

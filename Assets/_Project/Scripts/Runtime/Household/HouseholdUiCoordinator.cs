@@ -435,7 +435,7 @@ namespace StockSim.Runtime.Household
         {
             _pendingOutcomeAfterStatement = null;
             CloseAllModalViews();
-            sessionController?.InitializeSession();
+            sessionController?.InitializeSession(forceNewRun: true);
             hudSync?.SyncAll();
             CloseAllModalsAndRestoreExplore();
         }

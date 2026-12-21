@@ -45,14 +45,15 @@ namespace StockSim.Core.Market
             IRandomSource rng = null,
             DateTime? startDate = null,
             bool startInitialDay = true,
-            IReadOnlyList<ShopItemDefinition> shopCatalog = null)
+            IReadOnlyList<ShopItemDefinition> shopCatalog = null,
+            IReadOnlyList<CompanyCatalystTemplate> catalystTemplates = null)
         {
             _settings = settings ?? MarketBalanceSettings.CreateDefault();
             _rng = rng ?? new SeededRandomSource();
             _seededRng = _rng as SeededRandomSource;
 
             Clock = new GameClock(_settings, startDate);
-            NewsScheduler = new NewsScheduler(_settings, _rng, morningNews, breakingNews);
+            NewsScheduler = new NewsScheduler(_settings, _rng, morningNews, breakingNews, catalystTemplates, companies);
             PricingEngine = new MarketPricingEngine(_settings, _rng);
             PricingEngine.Initialize(companies);
 
@@ -69,6 +70,16 @@ namespace StockSim.Core.Market
             {
                 Start();
             }
+        }
+
+        /// <summary>
+        /// Pre-simulates 60 trading days of history deterministically before Day 1 6:00 AM,
+        /// then starts the session on Day 1 cleanly.
+        /// </summary>
+        public void InitializeNewRun(ulong seed)
+        {
+            HistoricalMarketPreSimulator.PreSimulate(PricingEngine.Companies, _settings, Clock.CurrentDate, seed);
+            Start();
         }
 
         public void Start()
@@ -222,7 +233,7 @@ namespace StockSim.Core.Market
 
             var dto = new SaveDataDto
             {
-                SchemaVersion = 2,
+                SchemaVersion = 3,
                 AvailableCash = Financials.AvailableCash,
                 OutstandingLoan = Financials.OutstandingLoan,
                 OverdueBillAmount = Financials.OverdueBillAmount,
@@ -266,6 +277,8 @@ namespace StockSim.Core.Market
                 {
                     MorningPoolIds = newsSnap.MorningPoolIds,
                     BreakingPoolIds = newsSnap.BreakingPoolIds,
+                    MorningCatalystPoolIds = newsSnap.MorningCatalystPoolIds,
+                    BreakingCatalystPoolIds = newsSnap.BreakingCatalystPoolIds,
                     CurrentBreakingNewsProbability = newsSnap.CurrentBreakingNewsProbability,
                     BreakingNewsCountThisWeek = newsSnap.BreakingNewsCountThisWeek,
                     CurrentMorningNewsId = newsSnap.CurrentMorningNewsId,
@@ -273,7 +286,10 @@ namespace StockSim.Core.Market
                     ScheduledBreakingNewsId = newsSnap.ScheduledBreakingNewsId,
                     ScheduledBreakingTriggerSeconds = newsSnap.ScheduledBreakingTriggerSeconds,
                     BreakingTriggeredToday = newsSnap.BreakingTriggeredToday,
-                    TodayDisplayedNewsIds = newsSnap.TodayDisplayedNewsIds
+                    TodayDisplayedNewsIds = newsSnap.TodayDisplayedNewsIds,
+                    LastCatalystCompanyId = newsSnap.LastCatalystCompanyId,
+                    CurrentMorningCatalyst = ToDynamicSaveDto(newsSnap.CurrentMorningDynamicEntry),
+                    ScheduledBreakingCatalyst = ToDynamicSaveDto(newsSnap.ScheduledBreakingDynamicEntry)
                 }
             };
 
@@ -290,7 +306,12 @@ namespace StockSim.Core.Market
                     AffectedByMorningNews = c.AffectedByMorningNews,
                     MorningFadeOccurred = c.MorningFadeOccurred,
                     HasNewsImpactToday = c.HasNewsImpactToday,
-                    AccumulatedNewsTargetImpact = c.AccumulatedNewsTargetImpact
+                    AccumulatedNewsTargetImpact = c.AccumulatedNewsTargetImpact,
+                    HasCatalystOverrideToday = c.HasCatalystOverrideToday,
+                    ActiveCatalystClamp = c.ActiveCatalystClamp,
+                    PendingFollowThroughImpact = c.PendingFollowThroughImpact,
+                    ChartArchetype = (int)c.ChartArchetype,
+                    HistoricalNewsBlurbs = new List<string>(c.HistoricalNewsBlurbs)
                 };
 
                 for (int j = 0; j < c.TodayHourlyPoints.Count; j++)
@@ -403,6 +424,8 @@ namespace StockSim.Core.Market
             {
                 MorningPoolIds = dto.News.MorningPoolIds,
                 BreakingPoolIds = dto.News.BreakingPoolIds,
+                MorningCatalystPoolIds = dto.News.MorningCatalystPoolIds,
+                BreakingCatalystPoolIds = dto.News.BreakingCatalystPoolIds,
                 CurrentBreakingNewsProbability = dto.News.CurrentBreakingNewsProbability,
                 BreakingNewsCountThisWeek = dto.News.BreakingNewsCountThisWeek,
                 CurrentMorningNewsId = dto.News.CurrentMorningNewsId,
@@ -410,7 +433,10 @@ namespace StockSim.Core.Market
                 ScheduledBreakingNewsId = dto.News.ScheduledBreakingNewsId,
                 ScheduledBreakingTriggerSeconds = dto.News.ScheduledBreakingTriggerSeconds,
                 BreakingTriggeredToday = dto.News.BreakingTriggeredToday,
-                TodayDisplayedNewsIds = dto.News.TodayDisplayedNewsIds
+                TodayDisplayedNewsIds = dto.News.TodayDisplayedNewsIds,
+                LastCatalystCompanyId = dto.News.LastCatalystCompanyId,
+                CurrentMorningDynamicEntry = FromDynamicSaveDto(dto.News.CurrentMorningCatalyst),
+                ScheduledBreakingDynamicEntry = FromDynamicSaveDto(dto.News.ScheduledBreakingCatalyst)
             });
 
             if (dto.Companies != null)
@@ -429,6 +455,15 @@ namespace StockSim.Core.Market
                     state.MorningFadeOccurred = cDto.MorningFadeOccurred;
                     state.HasNewsImpactToday = cDto.HasNewsImpactToday;
                     state.AccumulatedNewsTargetImpact = cDto.AccumulatedNewsTargetImpact;
+                    state.HasCatalystOverrideToday = cDto.HasCatalystOverrideToday;
+                    state.ActiveCatalystClamp = cDto.ActiveCatalystClamp;
+                    state.PendingFollowThroughImpact = cDto.PendingFollowThroughImpact;
+                    state.ChartArchetype = Enum.IsDefined(typeof(ChartArchetype), cDto.ChartArchetype)
+                        ? (ChartArchetype)cDto.ChartArchetype
+                        : ChartArchetype.SteadyBlueChip;
+                    state.HistoricalNewsBlurbs = cDto.HistoricalNewsBlurbs != null
+                        ? new List<string>(cDto.HistoricalNewsBlurbs)
+                        : new List<string>();
 
                     state.TodayHourlyPoints.Clear();
                     if (cDto.TodayHourlyPoints != null)
@@ -520,14 +555,14 @@ namespace StockSim.Core.Market
 
             if (isWeekday)
             {
-                NewsEntryData morning = NewsScheduler.OnNewDay(date, true);
+                NewsEntryData morning = NewsScheduler.OnNewDay(date, true, dayNumber);
                 bool promotePreviousClose = dayNumber > 1;
                 NewsApplicationResult result = PricingEngine.PrepareTradingDay(morning, promotePreviousClose);
                 OnMorningNewsPublished?.Invoke(result);
             }
             else
             {
-                NewsScheduler.OnNewDay(date, false);
+                NewsScheduler.OnNewDay(date, false, dayNumber);
             }
 
             OnDayRolledOver?.Invoke(date, dayNumber, isWeekday);
@@ -571,6 +606,47 @@ namespace StockSim.Core.Market
         private void HandleFamilyTimePassed()
         {
             FamilyMood.ApplyBoost(_settings.FamilyMoodBoostOnPassTime);
+        }
+
+        private static DynamicNewsSaveDto ToDynamicSaveDto(NewsEntryData entry)
+        {
+            if (entry == null || !entry.IsCompanyCatalyst) return null;
+            return new DynamicNewsSaveDto
+            {
+                NewsId = entry.NewsId,
+                Headline = entry.Headline,
+                Body = entry.Body,
+                NewsType = (int)entry.NewsType,
+                CatalystType = (int)entry.CatalystType,
+                TargetCompanyId = entry.TargetCompanyId,
+                TargetCompanyName = entry.TargetCompanyName,
+                TargetTicker = entry.TargetTicker,
+                TargetSector = (int)entry.TargetSector,
+                DealValueUsd = entry.DealValueUsd,
+                IsPositiveCatalyst = entry.IsPositiveCatalyst,
+                IsExtremeCatalyst = entry.IsExtremeCatalyst
+            };
+        }
+
+        private static NewsEntryData FromDynamicSaveDto(DynamicNewsSaveDto d)
+        {
+            if (d == null || string.IsNullOrEmpty(d.NewsId)) return null;
+            return new NewsEntryData(
+                d.NewsId,
+                d.Headline,
+                d.Body,
+                Enum.IsDefined(typeof(NewsType), d.NewsType) ? (NewsType)d.NewsType : NewsType.Morning,
+                null,
+                null,
+                isCompanyCatalyst: true,
+                catalystType: Enum.IsDefined(typeof(CatalystType), d.CatalystType) ? (CatalystType)d.CatalystType : CatalystType.MajorDeal,
+                targetCompanyId: d.TargetCompanyId,
+                targetCompanyName: d.TargetCompanyName,
+                targetTicker: d.TargetTicker,
+                targetSector: Enum.IsDefined(typeof(MarketSector), d.TargetSector) ? (MarketSector)d.TargetSector : MarketSector.Technology,
+                dealValueUsd: d.DealValueUsd,
+                isPositiveCatalyst: d.IsPositiveCatalyst,
+                isExtremeCatalyst: d.IsExtremeCatalyst);
         }
     }
 }

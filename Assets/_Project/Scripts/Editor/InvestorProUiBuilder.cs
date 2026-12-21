@@ -1464,7 +1464,7 @@ namespace StockSim.Editor
             descTxt.rectTransform.sizeDelta = new Vector2(-72f, 64f);
             descTxt.lineSpacing = 6f;
 
-            // Profile KPI Tiles (4 cards)
+            // Profile KPI Tiles (6 cards)
             GameObject kpis = CreateRect("ProfileKpis", card.transform);
             RectTransform kRt = kpis.GetComponent<RectTransform>();
             kRt.anchorMin = new Vector2(0f, 1f);
@@ -1473,7 +1473,7 @@ namespace StockSim.Editor
             kRt.anchoredPosition = new Vector2(0f, -222f);
             kRt.sizeDelta = new Vector2(-72f, 92f);
             var kh = kpis.AddComponent<HorizontalLayoutGroup>();
-            kh.spacing = 16f;
+            kh.spacing = 12f;
             kh.childControlWidth = true;
             kh.childControlHeight = true;
             kh.childForceExpandWidth = true;
@@ -1483,6 +1483,12 @@ namespace StockSim.Editor
             TMP_Text mktCapSize = CreateKpiCard("CapSizeCard", kpis.transform, "CAP SIZE", "Large Cap", InvestorProTheme.AccentCyanBright);
             TMP_Text divVal = CreateKpiCard("DividendCard", kpis.transform, "MONTHLY DIVIDEND", "$1.42 / share", InvestorProTheme.PositiveGreen);
             TMP_Text livePxCard = CreateKpiCard("LivePriceCard", kpis.transform, "LIVE PRICE", "$284.50", InvestorProTheme.TextPrimary);
+            TMP_Text trend30Card = CreateKpiCard("Trend30DCard", kpis.transform, "30D TREND", "+0.00%", InvestorProTheme.PositiveGreen);
+            TMP_Text range60Card = CreateKpiCard("Range60DCard", kpis.transform, "60D RANGE", "$0.00 - $0.00", InvestorProTheme.TextPrimary);
+            range60Card.enableAutoSizing = true;
+            range60Card.fontSizeMin = 12f;
+            range60Card.fontSizeMax = 20f;
+            range60Card.overflowMode = TextOverflowModes.Overflow;
 
             TMP_Text dayChange = CreateText("DayChange", card.transform, "+$0.00 (0.00%)", 18f, FontStyles.Bold, InvestorProTheme.NeutralSlate, TextAlignmentOptions.MidlineRight);
             dayChange.rectTransform.anchorMin = new Vector2(1f, 1f);
@@ -1491,22 +1497,22 @@ namespace StockSim.Editor
             dayChange.rectTransform.anchoredPosition = new Vector2(-88f, -72f);
             dayChange.rectTransform.sizeDelta = new Vector2(360f, 32f);
 
-            // Lifetime Chart Container
+            // Lifetime Chart Container (left 66%)
             Image chartCard = CreateRoundedImage("LifetimeChartCard", card.transform, InvestorProTheme.BarNavy, _cardSprite);
             RectTransform lccRt = chartCard.rectTransform;
             lccRt.anchorMin = new Vector2(0f, 0f);
             lccRt.anchorMax = new Vector2(1f, 1f);
             lccRt.offsetMin = new Vector2(36f, 84f);
-            lccRt.offsetMax = new Vector2(-36f, -330f);
+            lccRt.offsetMax = new Vector2(-436f, -330f);
 
-            TMP_Text lcTitle = CreateText("ChartTitle", chartCard.transform, "Lifetime Daily Closing Price Chart", 17f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            TMP_Text lcTitle = CreateText("ChartTitle", chartCard.transform, "Lifetime Daily Closing Price Chart (60D+)", 17f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
             lcTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
             lcTitle.rectTransform.anchorMax = new Vector2(0.6f, 1f);
             lcTitle.rectTransform.pivot = new Vector2(0f, 1f);
             lcTitle.rectTransform.anchoredPosition = new Vector2(22f, -12f);
             lcTitle.rectTransform.sizeDelta = new Vector2(0f, 28f);
 
-            TMP_Text lcRef = CreateText("ChartRefLabel", chartCard.transform, "Ref (Start): $100.00", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            TMP_Text lcRef = CreateText("ChartRefLabel", chartCard.transform, "Ref (60D Start): $100.00", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
             lcRef.rectTransform.anchorMin = new Vector2(0.6f, 1f);
             lcRef.rectTransform.anchorMax = new Vector2(1f, 1f);
             lcRef.rectTransform.pivot = new Vector2(1f, 1f);
@@ -1514,6 +1520,36 @@ namespace StockSim.Editor
             lcRef.rectTransform.sizeDelta = new Vector2(0f, 28f);
 
             DynamicLineGraph lifetimeGraph = BuildChartSurface(chartCard.transform, isIntraday: false, topInset: 54f, bottomInset: 40f);
+
+            // Historical Events Card (right 34%)
+            Image historyCard = CreateRoundedImage("HistoricalBlurbsCard", card.transform, InvestorProTheme.BarNavy, _cardSprite);
+            RectTransform hcRt = historyCard.rectTransform;
+            hcRt.anchorMin = new Vector2(1f, 0f);
+            hcRt.anchorMax = new Vector2(1f, 1f);
+            hcRt.offsetMin = new Vector2(-420f, 84f);
+            hcRt.offsetMax = new Vector2(-36f, -330f);
+
+            TMP_Text hcTitle = CreateText("HistoryTitle", historyCard.transform, "RECENT 60D CATALYSTS", 15f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineLeft);
+            hcTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            hcTitle.rectTransform.anchorMax = new Vector2(1f, 1f);
+            hcTitle.rectTransform.pivot = new Vector2(0f, 1f);
+            hcTitle.rectTransform.anchoredPosition = new Vector2(20f, -14f);
+            hcTitle.rectTransform.sizeDelta = new Vector2(-40f, 28f);
+
+            Image hcDiv = CreateImage("HistoryDivider", historyCard.transform, InvestorProTheme.BorderSubtle, null);
+            hcDiv.rectTransform.anchorMin = new Vector2(0f, 1f);
+            hcDiv.rectTransform.anchorMax = new Vector2(1f, 1f);
+            hcDiv.rectTransform.pivot = new Vector2(0.5f, 1f);
+            hcDiv.rectTransform.anchoredPosition = new Vector2(0f, -48f);
+            hcDiv.rectTransform.sizeDelta = new Vector2(-40f, 1.5f);
+
+            TMP_Text blurbsTxt = CreateText("HistoricalBlurbs", historyCard.transform, "- Apr 12: Enterprise contract renewals (+4.2%)", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.TopLeft);
+            blurbsTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
+            blurbsTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            blurbsTxt.rectTransform.offsetMin = new Vector2(20f, 18f);
+            blurbsTxt.rectTransform.offsetMax = new Vector2(-20f, -62f);
+            blurbsTxt.textWrappingMode = TextWrappingModes.Normal;
+            blurbsTxt.lineSpacing = 10f;
 
             // Bottom Footer Buttons
             TMP_Text liveNote = CreateText("LiveNote", card.transform, "Market simulation continues running while this window is open.", 15f, FontStyles.Italic, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
@@ -1550,6 +1586,9 @@ namespace StockSim.Editor
             so.FindProperty("dividendValueText").objectReferenceValue = divVal;
             so.FindProperty("livePriceText").objectReferenceValue = livePxCard;
             so.FindProperty("dayChangeText").objectReferenceValue = dayChange;
+            so.FindProperty("trend30DValueText").objectReferenceValue = trend30Card;
+            so.FindProperty("range60DValueText").objectReferenceValue = range60Card;
+            so.FindProperty("historicalBlurbsText").objectReferenceValue = blurbsTxt;
             so.FindProperty("chartRefLabel").objectReferenceValue = lcRef;
             so.FindProperty("lifetimeGraph").objectReferenceValue = lifetimeGraph;
             so.FindProperty("closeButton").objectReferenceValue = closeBtn2;
@@ -1977,7 +2016,7 @@ namespace StockSim.Editor
             mBody.rectTransform.offsetMax = new Vector2(-36f, -306f);
             mBody.lineSpacing = 8f;
 
-            TMP_Text mSecLbl = CreateText("AffectedLabel", morningCard.transform, "AFFECTED SECTORS", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            TMP_Text mSecLbl = CreateText("AffectedLabel", morningCard.transform, "AFFECTED SECTORS / COMPANY", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
             mSecLbl.rectTransform.anchorMin = new Vector2(0f, 0f);
             mSecLbl.rectTransform.anchorMax = new Vector2(1f, 0f);
             mSecLbl.rectTransform.pivot = new Vector2(0f, 0f);
@@ -1985,6 +2024,14 @@ namespace StockSim.Editor
             mSecLbl.rectTransform.sizeDelta = new Vector2(-72f, 26f);
 
             GameObject mPills = CreatePillsContainer("MorningPills", morningCard.transform);
+            Button mViewStockBtn = CreateCompactButton("ViewStockBtn", morningCard.transform, "View Stock", 172f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            RectTransform mvsRt = mViewStockBtn.GetComponent<RectTransform>();
+            mvsRt.anchorMin = new Vector2(1f, 0f);
+            mvsRt.anchorMax = new Vector2(1f, 0f);
+            mvsRt.pivot = new Vector2(1f, 0f);
+            mvsRt.anchoredPosition = new Vector2(-36f, 52f);
+            mvsRt.sizeDelta = new Vector2(172f, 44f);
+            mViewStockBtn.gameObject.SetActive(false);
 
             // Breaking News Card
             Image breakingCard = CreateRoundedImage("BreakingNewsCard", weekdayGo.transform, InvestorProTheme.CardSlate, _cardSprite);
@@ -2054,7 +2101,7 @@ namespace StockSim.Editor
             bBody.rectTransform.offsetMax = new Vector2(-36f, -306f);
             bBody.lineSpacing = 8f;
 
-            TMP_Text bSecLbl = CreateText("AffectedLabel", bContent.transform, "AFFECTED SECTORS", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            TMP_Text bSecLbl = CreateText("AffectedLabel", bContent.transform, "AFFECTED SECTORS / COMPANY", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
             bSecLbl.rectTransform.anchorMin = new Vector2(0f, 0f);
             bSecLbl.rectTransform.anchorMax = new Vector2(1f, 0f);
             bSecLbl.rectTransform.pivot = new Vector2(0f, 0f);
@@ -2062,6 +2109,14 @@ namespace StockSim.Editor
             bSecLbl.rectTransform.sizeDelta = new Vector2(-72f, 26f);
 
             GameObject bPills = CreatePillsContainer("BreakingPills", bContent.transform);
+            Button bViewStockBtn = CreateCompactButton("ViewStockBtn", bContent.transform, "View Stock", 172f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            RectTransform bvsRt = bViewStockBtn.GetComponent<RectTransform>();
+            bvsRt.anchorMin = new Vector2(1f, 0f);
+            bvsRt.anchorMax = new Vector2(1f, 0f);
+            bvsRt.pivot = new Vector2(1f, 0f);
+            bvsRt.anchoredPosition = new Vector2(-36f, 52f);
+            bvsRt.sizeDelta = new Vector2(172f, 44f);
+            bViewStockBtn.gameObject.SetActive(false);
             bContent.SetActive(false);
 
             // Weekend Notice Panel
@@ -2104,12 +2159,14 @@ namespace StockSim.Editor
             so.FindProperty("morningHeadlineText").objectReferenceValue = mHeadline;
             so.FindProperty("morningBodyText").objectReferenceValue = mBody;
             so.FindProperty("morningPillsContainer").objectReferenceValue = mPills.transform;
+            so.FindProperty("viewMorningStockButton").objectReferenceValue = mViewStockBtn;
             so.FindProperty("breakingEmptyState").objectReferenceValue = emptyGo;
             so.FindProperty("breakingContentState").objectReferenceValue = bContent;
             so.FindProperty("breakingTimestampText").objectReferenceValue = bTime;
             so.FindProperty("breakingHeadlineText").objectReferenceValue = bHeadline;
             so.FindProperty("breakingBodyText").objectReferenceValue = bBody;
             so.FindProperty("breakingPillsContainer").objectReferenceValue = bPills.transform;
+            so.FindProperty("viewBreakingStockButton").objectReferenceValue = bViewStockBtn;
             so.FindProperty("sectorPillTemplate").objectReferenceValue = pillTpl;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -2124,7 +2181,7 @@ namespace StockSim.Editor
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0f, 0f);
             rt.anchoredPosition = new Vector2(36f, 34f);
-            rt.sizeDelta = new Vector2(-72f, 84f);
+            rt.sizeDelta = new Vector2(-236f, 84f);
 
             var grid = go.AddComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(265f, 38f);

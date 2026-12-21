@@ -62,3 +62,25 @@ MonoBehaviour:
   moodCollapseThreshold: 10
   maxFamilyTimePerMemberPerDay: 1
   familyTimeMinutesPerAction: 60
+  preSimTradingDays: 60
+  historicalBlurbCountMin: 2
+  historicalBlurbCountMax: 3
+  catalystMorningProbability: 0.65
+  catalystBreakingProbability: 0.6
+  guaranteeDay1Catalyst: 1
+  catalystMaterialityK: 0.14
+  catalystNegativeAsymmetry: 1.2
+  catalystVarianceMin: 0.9
+  catalystVarianceMax: 1.1
+  catalystStandardClamp: 0.2
+  catalystExtremeClamp: 0.35
+  catalystGapRatioMin: 0.15
+  catalystGapRatioMax: 0.25
+  catalystFadeProbability: 0.08
+  catalystFadeOpenGapRatio: 0.18
+  catalystFollowThroughFactor: 0.2
+  catalystFollowThroughMinAbs: 0.04
+  catalystBaseGovtContract: 0.04
+  catalystBaseMajorDeal: 0.025
+  catalystBaseEarnings: 0.03
+  catalystBaseLawsuitOrRecall: 0.035

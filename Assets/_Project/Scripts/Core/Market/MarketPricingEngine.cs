@@ -49,7 +49,7 @@ namespace StockSim.Core.Market
             var outcomesBySector = new Dictionary<MarketSector, SectorNewsOutcome>();
             var outcomeList = new List<SectorNewsOutcome>();
 
-            if (morningNews != null)
+            if (morningNews != null && !morningNews.IsCompanyCatalyst)
             {
                 RollSectorOutcomes(
                     morningNews.PositiveSectors,
@@ -69,6 +69,10 @@ namespace StockSim.Core.Market
                     outcomeList);
             }
 
+            bool hasCompanyCatalyst = morningNews != null
+                && morningNews.IsCompanyCatalyst
+                && !string.IsNullOrEmpty(morningNews.TargetCompanyId);
+
             for (int i = 0; i < _companies.Count; i++)
             {
                 CompanyRuntimeState state = _companies[i];
@@ -83,22 +87,78 @@ namespace StockSim.Core.Market
                 state.MorningFadeOccurred = false;
                 state.HasNewsImpactToday = false;
                 state.AccumulatedNewsTargetImpact = 0.0d;
+                state.HasCatalystOverrideToday = false;
+                state.ActiveCatalystClamp = 0.0d;
+
+                double pendingFollowThrough = state.PendingFollowThroughImpact;
+                state.PendingFollowThroughImpact = 0.0d;
 
                 RiskTierBalance tier = _settings.GetTierBalance(state.Definition.RiskTier);
 
-                if (outcomesBySector.TryGetValue(state.Definition.Sector, out SectorNewsOutcome outcome))
+                if (hasCompanyCatalyst && string.Equals(morningNews.TargetCompanyId, state.Definition.CompanyId, StringComparison.Ordinal))
+                {
+                    double variance = _rng.NextRange(_settings.CatalystVarianceMin, _settings.CatalystVarianceMax);
+                    double day1Target = CatalystCalculator.CalculateDay1TargetPercent(
+                        morningNews.CatalystType,
+                        morningNews.DealValueUsd,
+                        state.Definition.MarketCapitalizationUsd,
+                        morningNews.IsPositiveCatalyst,
+                        morningNews.IsExtremeCatalyst,
+                        variance,
+                        _settings);
+                    bool isFade = _rng.NextDouble() < _settings.CatalystFadeProbability;
+                    double gapRatio = _rng.NextRange(_settings.CatalystGapRatioMin, _settings.CatalystGapRatioMax);
+                    double catalystClamp = morningNews.IsExtremeCatalyst
+                        ? _settings.CatalystExtremeClamp
+                        : _settings.CatalystStandardClamp;
+
+                    double eventTargetImpact = !isFade
+                        ? day1Target
+                        : -day1Target * _settings.FadeReversalFactor;
+                    double combinedTarget = eventTargetImpact + pendingFollowThrough;
+                    double clampedNetImpact = MathUtil.Clamp(combinedTarget, -catalystClamp, catalystClamp);
+
+                    state.AffectedByMorningNews = true;
+                    state.MorningFadeOccurred = isFade;
+                    state.HasNewsImpactToday = true;
+                    state.HasCatalystOverrideToday = true;
+                    state.ActiveCatalystClamp = catalystClamp;
+                    state.AccumulatedNewsTargetImpact = combinedTarget;
+                    state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + clampedNetImpact));
+
+                    if (!isFade)
+                    {
+                        state.OpenPrice = MathUtil.EnforcePriceFloor(
+                            state.PreviousClose * (1.0d + clampedNetImpact * gapRatio));
+
+                        if (Math.Abs(clampedNetImpact) >= _settings.CatalystFollowThroughMinAbs)
+                        {
+                            state.PendingFollowThroughImpact = clampedNetImpact * _settings.CatalystFollowThroughFactor;
+                        }
+                    }
+                    else
+                    {
+                        state.OpenPrice = MathUtil.EnforcePriceFloor(
+                            state.PreviousClose * (1.0d + day1Target * _settings.CatalystFadeOpenGapRatio));
+                    }
+                }
+                else if (outcomesBySector.TryGetValue(state.Definition.Sector, out SectorNewsOutcome outcome))
                 {
                     double rawImpact = outcome.HeadlineSign * outcome.BaseMagnitude * tier.NewsMultiplier;
                     double eventTargetImpact = !outcome.IsFade
                         ? rawImpact
                         : -rawImpact * _settings.FadeReversalFactor;
 
-                    double clampedNetImpact = MathUtil.Clamp(eventTargetImpact, -tier.MaxClamp, tier.MaxClamp);
+                    double combinedImpact = eventTargetImpact + pendingFollowThrough;
+                    double effectiveClamp = Math.Abs(pendingFollowThrough) > 1e-6d
+                        ? Math.Max(tier.MaxClamp, Math.Abs(pendingFollowThrough) + tier.MaxClamp * 0.5d)
+                        : tier.MaxClamp;
+                    double clampedNetImpact = MathUtil.Clamp(combinedImpact, -effectiveClamp, effectiveClamp);
 
                     state.AffectedByMorningNews = true;
                     state.MorningFadeOccurred = outcome.IsFade;
                     state.HasNewsImpactToday = true;
-                    state.AccumulatedNewsTargetImpact = eventTargetImpact;
+                    state.AccumulatedNewsTargetImpact = combinedImpact;
                     state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + clampedNetImpact));
 
                     if (!outcome.IsFade)
@@ -114,10 +174,23 @@ namespace StockSim.Core.Market
                 }
                 else
                 {
-                    // Unaffected companies: no opening gap, pure normal daily drift.
+                    // Unaffected companies: no opening gap, pure normal daily drift (+ any Day-2 catalyst follow-through).
                     double normalImpact = _rng.NextRange(-tier.NormalDailyRange, tier.NormalDailyRange);
-                    state.OpenPrice = state.PreviousClose;
-                    state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + normalImpact));
+                    if (Math.Abs(pendingFollowThrough) > 1e-6d)
+                    {
+                        double combined = pendingFollowThrough + normalImpact * 0.35d;
+                        double followClamp = Math.Max(tier.MaxClamp, Math.Abs(pendingFollowThrough) * 1.25d);
+                        double netFollow = MathUtil.Clamp(combined, -followClamp, followClamp);
+                        state.HasNewsImpactToday = true;
+                        state.AccumulatedNewsTargetImpact = netFollow;
+                        state.OpenPrice = state.PreviousClose;
+                        state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + netFollow));
+                    }
+                    else
+                    {
+                        state.OpenPrice = state.PreviousClose;
+                        state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + normalImpact));
+                    }
                 }
             }
 
@@ -132,6 +205,49 @@ namespace StockSim.Core.Market
             if (breakingNews == null)
             {
                 return new NewsApplicationResult(null, outcomeList);
+            }
+
+            if (breakingNews.IsCompanyCatalyst && !string.IsNullOrEmpty(breakingNews.TargetCompanyId))
+            {
+                CompanyRuntimeState target = GetCompany(breakingNews.TargetCompanyId);
+                if (target != null)
+                {
+                    double variance = _rng.NextRange(_settings.CatalystVarianceMin, _settings.CatalystVarianceMax);
+                    double day1Target = CatalystCalculator.CalculateDay1TargetPercent(
+                        breakingNews.CatalystType,
+                        breakingNews.DealValueUsd,
+                        target.Definition.MarketCapitalizationUsd,
+                        breakingNews.IsPositiveCatalyst,
+                        breakingNews.IsExtremeCatalyst,
+                        variance,
+                        _settings);
+                    bool isFade = _rng.NextDouble() < _settings.CatalystFadeProbability;
+                    double breakingImpact = !isFade
+                        ? day1Target
+                        : -day1Target * _settings.FadeReversalFactor;
+                    double catalystClamp = breakingNews.IsExtremeCatalyst
+                        ? _settings.CatalystExtremeClamp
+                        : _settings.CatalystStandardClamp;
+
+                    target.AccumulatedNewsTargetImpact += breakingImpact;
+                    target.HasNewsImpactToday = true;
+                    target.HasCatalystOverrideToday = true;
+                    target.ActiveCatalystClamp = Math.Max(target.ActiveCatalystClamp, catalystClamp);
+
+                    double clampedNet = MathUtil.Clamp(
+                        target.AccumulatedNewsTargetImpact,
+                        -target.ActiveCatalystClamp,
+                        target.ActiveCatalystClamp);
+                    target.TargetPrice = MathUtil.EnforcePriceFloor(target.PreviousClose * (1.0d + clampedNet));
+
+                    if (!isFade && Math.Abs(day1Target) >= _settings.CatalystFollowThroughMinAbs)
+                    {
+                        double clampedBreakingOnly = MathUtil.Clamp(day1Target, -catalystClamp, catalystClamp);
+                        target.PendingFollowThroughImpact += clampedBreakingOnly * _settings.CatalystFollowThroughFactor;
+                    }
+                }
+
+                return new NewsApplicationResult(breakingNews, outcomeList);
             }
 
             RollSectorOutcomes(
@@ -169,7 +285,10 @@ namespace StockSim.Core.Market
                 state.AccumulatedNewsTargetImpact += breakingImpact;
                 state.HasNewsImpactToday = true;
 
-                double clampedNetImpact = MathUtil.Clamp(state.AccumulatedNewsTargetImpact, -tier.MaxClamp, tier.MaxClamp);
+                double effectiveClamp = state.HasCatalystOverrideToday
+                    ? Math.Max(tier.MaxClamp, state.ActiveCatalystClamp)
+                    : tier.MaxClamp;
+                double clampedNetImpact = MathUtil.Clamp(state.AccumulatedNewsTargetImpact, -effectiveClamp, effectiveClamp);
                 state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + clampedNetImpact));
             }
 

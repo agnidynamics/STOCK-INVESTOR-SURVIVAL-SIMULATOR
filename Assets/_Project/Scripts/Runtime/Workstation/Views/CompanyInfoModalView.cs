@@ -25,6 +25,9 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private TMP_Text dividendValueText;
         [SerializeField] private TMP_Text livePriceText;
         [SerializeField] private TMP_Text dayChangeText;
+        [SerializeField] private TMP_Text trend30DValueText;
+        [SerializeField] private TMP_Text range60DValueText;
+        [SerializeField] private TMP_Text historicalBlurbsText;
         [SerializeField] private TMP_Text chartRefLabel;
 
         [Header("Lifetime Chart")]
@@ -170,9 +173,51 @@ namespace StockSim.Runtime.Workstation.Views
                 dayChangeText.color = InvestorProTheme.GetDeltaColor(state.TodayChangeUsd);
             }
 
+            if (trend30DValueText != null)
+            {
+                double trend30 = state.Get30DayTrendPercent();
+                trend30DValueText.text = InvestorProTheme.FormatSignedPercent(trend30);
+                trend30DValueText.color = InvestorProTheme.GetDeltaColor(trend30);
+            }
+
+            if (range60DValueText != null)
+            {
+                if (state.TryGet60DayRange(out double low60, out double high60))
+                {
+                    range60DValueText.text = $"{InvestorProTheme.FormatCurrency(low60)} - {InvestorProTheme.FormatCurrency(high60)}";
+                }
+                else
+                {
+                    range60DValueText.text = "-";
+                }
+            }
+
+            if (historicalBlurbsText != null)
+            {
+                if (state.HistoricalNewsBlurbs != null && state.HistoricalNewsBlurbs.Count > 0)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    for (int i = 0; i < state.HistoricalNewsBlurbs.Count; i++)
+                    {
+                        if (i > 0) sb.AppendLine();
+                        sb.Append("- ").Append(state.HistoricalNewsBlurbs[i]);
+                    }
+                    historicalBlurbsText.text = sb.ToString();
+                }
+                else
+                {
+                    historicalBlurbsText.text = "No major historical catalysts recorded.";
+                }
+            }
+
             if (chartRefLabel != null)
             {
-                chartRefLabel.text = $"Ref (Start): {InvestorProTheme.FormatCurrency(def.InitialSharePrice)}";
+                bool hasPreSim = state.DailyClosingHistory != null
+                    && state.DailyClosingHistory.Count > 0
+                    && state.DailyClosingHistory[0].DayNumber <= 0;
+                double refPrice = hasPreSim ? state.DailyClosingHistory[0].ClosePrice : def.InitialSharePrice;
+                string prefix = hasPreSim ? "Ref (60D Start)" : "Ref (Start)";
+                chartRefLabel.text = $"{prefix}: {InvestorProTheme.FormatCurrency(refPrice)}";
             }
 
             if (lifetimeGraph != null)

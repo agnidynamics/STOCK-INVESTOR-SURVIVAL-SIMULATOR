@@ -227,7 +227,14 @@ namespace StockSim.Runtime.Workstation.Graph
 
             double initialPrice = ResolveValidPrice(state.Definition.InitialSharePrice, state.PreviousClose, 1.0d);
             var points = new List<(string label, double price)>();
-            points.Add(("Start", initialPrice));
+            bool hasPreSimHistory = state.DailyClosingHistory != null
+                && state.DailyClosingHistory.Count > 0
+                && state.DailyClosingHistory[0].DayNumber <= 0;
+
+            if (!hasPreSimHistory)
+            {
+                points.Add(("Start", initialPrice));
+            }
 
             if (state.DailyClosingHistory != null && state.DailyClosingHistory.Count > 0)
             {
@@ -235,8 +242,13 @@ namespace StockSim.Runtime.Workstation.Graph
                 {
                     DailyClosingPrice dc = state.DailyClosingHistory[i];
                     if (!IsValidPrice(dc.ClosePrice)) continue;
-                    points.Add(($"D{dc.DayNumber}", dc.ClosePrice));
+                    points.Add((FormatLifetimePointLabel(dc), dc.ClosePrice));
                 }
+            }
+
+            if (points.Count == 0)
+            {
+                points.Add(("Start", initialPrice));
             }
 
             if (points.Count == 1)
@@ -255,7 +267,7 @@ namespace StockSim.Runtime.Workstation.Graph
 
             SetLifetimeXLabels(points);
 
-            ReferencePrice = initialPrice;
+            ReferencePrice = points[0].price;
             double latestPrice = _samples[_samples.Count - 1].price;
             CurrentLineColor = latestPrice >= ReferencePrice
                 ? InvestorProTheme.PositiveGreen
@@ -325,6 +337,23 @@ namespace StockSim.Runtime.Workstation.Graph
             if (IsValidPrice(fallback1)) return fallback1;
             if (IsValidPrice(fallback2)) return fallback2;
             return 1.0d;
+        }
+
+        private static string FormatLifetimePointLabel(DailyClosingPrice dc)
+        {
+            if (dc.DayNumber <= 0 && !string.IsNullOrEmpty(dc.DateIso))
+            {
+                if (DateTime.TryParseExact(
+                    dc.DateIso,
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out DateTime dt))
+                {
+                    return dt.ToString("MMM dd", System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+            return dc.DayNumber >= 1 ? $"D{dc.DayNumber}" : dc.DateIso;
         }
 
         private void SetIntradayXLabels()
@@ -463,9 +492,11 @@ namespace StockSim.Runtime.Workstation.Graph
             // 5. Point markers + highlight dot on latest point
             if (CurrentMode == GraphDisplayMode.Lifetime)
             {
+                bool drawAllNodes = pts.Length <= 20;
                 for (int i = 0; i < pts.Length; i++)
                 {
                     bool isLast = i == pts.Length - 1;
+                    if (!drawAllNodes && !isLast && i != 0) continue;
                     float radius = isLast ? 6.5f : 3.5f;
                     AddDisc(vh, pts[i], radius, isLast ? Color.white : CurrentLineColor, 10);
                     if (isLast)

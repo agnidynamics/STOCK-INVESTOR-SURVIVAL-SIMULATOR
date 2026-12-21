@@ -60,6 +60,8 @@ namespace StockSim.Core.Persistence
                 {
                     ["morningPoolIds"] = ToObjectList(news.MorningPoolIds),
                     ["breakingPoolIds"] = ToObjectList(news.BreakingPoolIds),
+                    ["morningCatalystPoolIds"] = ToObjectList(news.MorningCatalystPoolIds),
+                    ["breakingCatalystPoolIds"] = ToObjectList(news.BreakingCatalystPoolIds),
                     ["currentBreakingNewsProbability"] = news.CurrentBreakingNewsProbability,
                     ["breakingNewsCountThisWeek"] = news.BreakingNewsCountThisWeek,
                     ["currentMorningNewsId"] = news.CurrentMorningNewsId ?? string.Empty,
@@ -67,7 +69,10 @@ namespace StockSim.Core.Persistence
                     ["scheduledBreakingNewsId"] = news.ScheduledBreakingNewsId ?? string.Empty,
                     ["scheduledBreakingTriggerSeconds"] = news.ScheduledBreakingTriggerSeconds,
                     ["breakingTriggeredToday"] = news.BreakingTriggeredToday,
-                    ["todayDisplayedNewsIds"] = ToObjectList(news.TodayDisplayedNewsIds)
+                    ["todayDisplayedNewsIds"] = ToObjectList(news.TodayDisplayedNewsIds),
+                    ["lastCatalystCompanyId"] = news.LastCatalystCompanyId ?? string.Empty,
+                    ["currentMorningCatalyst"] = SerializeDynamicNews(news.CurrentMorningCatalyst),
+                    ["scheduledBreakingCatalyst"] = SerializeDynamicNews(news.ScheduledBreakingCatalyst)
                 },
                 ["companies"] = SerializeCompanies(dto.Companies),
                 ["holdings"] = SerializeHoldings(dto.Holdings)
@@ -146,6 +151,8 @@ namespace StockSim.Core.Persistence
                 {
                     MorningPoolIds = GetStringList(newsDict, "morningPoolIds"),
                     BreakingPoolIds = GetStringList(newsDict, "breakingPoolIds"),
+                    MorningCatalystPoolIds = GetStringList(newsDict, "morningCatalystPoolIds"),
+                    BreakingCatalystPoolIds = GetStringList(newsDict, "breakingCatalystPoolIds"),
                     CurrentBreakingNewsProbability = GetDouble(newsDict, "currentBreakingNewsProbability", 0.30d),
                     BreakingNewsCountThisWeek = GetInt(newsDict, "breakingNewsCountThisWeek", 0),
                     CurrentMorningNewsId = GetString(newsDict, "currentMorningNewsId", string.Empty),
@@ -153,7 +160,10 @@ namespace StockSim.Core.Persistence
                     ScheduledBreakingNewsId = GetString(newsDict, "scheduledBreakingNewsId", string.Empty),
                     ScheduledBreakingTriggerSeconds = GetDouble(newsDict, "scheduledBreakingTriggerSeconds", -1.0d),
                     BreakingTriggeredToday = GetBool(newsDict, "breakingTriggeredToday", false),
-                    TodayDisplayedNewsIds = GetStringList(newsDict, "todayDisplayedNewsIds")
+                    TodayDisplayedNewsIds = GetStringList(newsDict, "todayDisplayedNewsIds"),
+                    LastCatalystCompanyId = GetString(newsDict, "lastCatalystCompanyId", string.Empty),
+                    CurrentMorningCatalyst = TryGetDict(newsDict, "currentMorningCatalyst", out var mcDict) ? DeserializeDynamicNews(mcDict) : null,
+                    ScheduledBreakingCatalyst = TryGetDict(newsDict, "scheduledBreakingCatalyst", out var bcDict) ? DeserializeDynamicNews(bcDict) : null
                 };
             }
 
@@ -222,6 +232,11 @@ namespace StockSim.Core.Persistence
                     ["morningFadeOccurred"] = c.MorningFadeOccurred,
                     ["hasNewsImpactToday"] = c.HasNewsImpactToday,
                     ["accumulatedNewsTargetImpact"] = c.AccumulatedNewsTargetImpact,
+                    ["hasCatalystOverrideToday"] = c.HasCatalystOverrideToday,
+                    ["activeCatalystClamp"] = c.ActiveCatalystClamp,
+                    ["pendingFollowThroughImpact"] = c.PendingFollowThroughImpact,
+                    ["chartArchetype"] = c.ChartArchetype,
+                    ["historicalNewsBlurbs"] = ToObjectList(c.HistoricalNewsBlurbs),
                     ["todayHourlyPoints"] = hourly,
                     ["todayIntradayPoints"] = intraday,
                     ["dailyClosingHistory"] = daily
@@ -269,7 +284,12 @@ namespace StockSim.Core.Persistence
                     AffectedByMorningNews = GetBool(d, "affectedByMorningNews", false),
                     MorningFadeOccurred = GetBool(d, "morningFadeOccurred", false),
                     HasNewsImpactToday = GetBool(d, "hasNewsImpactToday", false),
-                    AccumulatedNewsTargetImpact = GetDouble(d, "accumulatedNewsTargetImpact", 0.0d)
+                    AccumulatedNewsTargetImpact = GetDouble(d, "accumulatedNewsTargetImpact", 0.0d),
+                    HasCatalystOverrideToday = GetBool(d, "hasCatalystOverrideToday", false),
+                    ActiveCatalystClamp = GetDouble(d, "activeCatalystClamp", 0.0d),
+                    PendingFollowThroughImpact = GetDouble(d, "pendingFollowThroughImpact", 0.0d),
+                    ChartArchetype = GetInt(d, "chartArchetype", 0),
+                    HistoricalNewsBlurbs = GetStringList(d, "historicalNewsBlurbs")
                 };
 
                 if (TryGetList(d, "todayHourlyPoints", out var hourly))
@@ -336,6 +356,46 @@ namespace StockSim.Core.Persistence
             }
 
             return result;
+        }
+
+        private static Dictionary<string, object> SerializeDynamicNews(DynamicNewsSaveDto d)
+        {
+            if (d == null) return null;
+            return new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["newsId"] = d.NewsId ?? string.Empty,
+                ["headline"] = d.Headline ?? string.Empty,
+                ["body"] = d.Body ?? string.Empty,
+                ["newsType"] = d.NewsType,
+                ["catalystType"] = d.CatalystType,
+                ["targetCompanyId"] = d.TargetCompanyId ?? string.Empty,
+                ["targetCompanyName"] = d.TargetCompanyName ?? string.Empty,
+                ["targetTicker"] = d.TargetTicker ?? string.Empty,
+                ["targetSector"] = d.TargetSector,
+                ["dealValueUsd"] = d.DealValueUsd,
+                ["isPositiveCatalyst"] = d.IsPositiveCatalyst,
+                ["isExtremeCatalyst"] = d.IsExtremeCatalyst
+            };
+        }
+
+        private static DynamicNewsSaveDto DeserializeDynamicNews(Dictionary<string, object> d)
+        {
+            if (d == null) return null;
+            return new DynamicNewsSaveDto
+            {
+                NewsId = GetString(d, "newsId", string.Empty),
+                Headline = GetString(d, "headline", string.Empty),
+                Body = GetString(d, "body", string.Empty),
+                NewsType = GetInt(d, "newsType", 0),
+                CatalystType = GetInt(d, "catalystType", 0),
+                TargetCompanyId = GetString(d, "targetCompanyId", string.Empty),
+                TargetCompanyName = GetString(d, "targetCompanyName", string.Empty),
+                TargetTicker = GetString(d, "targetTicker", string.Empty),
+                TargetSector = GetInt(d, "targetSector", 0),
+                DealValueUsd = GetDouble(d, "dealValueUsd", 0.0d),
+                IsPositiveCatalyst = GetBool(d, "isPositiveCatalyst", true),
+                IsExtremeCatalyst = GetBool(d, "isExtremeCatalyst", false)
+            };
         }
 
         private static List<object> ToObjectList(List<string> source)

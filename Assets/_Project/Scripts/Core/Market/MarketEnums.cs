@@ -29,6 +29,14 @@ namespace StockSim.Core.Market
         LargeCap = 3
     }
 
+    public enum ChartArchetype
+    {
+        SteadyBlueChip = 0,
+        OversoldPullback = 1,
+        OverheatedRunner = 2,
+        RangeBound = 3
+    }
+
     public static class MarketSectorExtensions
     {
         public static string ToDisplayName(this MarketSector sector)

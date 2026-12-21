@@ -15,6 +15,7 @@ namespace StockSim.Editor
     public static class Phase3A1DataSetup
     {
         private const string BalanceAssetPath = "Assets/Data Sets/Other/MarketBalanceConfig.asset";
+        private const string NewsAssetPath = "Assets/Data Sets/News/NewsDatabase.asset";
         private const string ShopAssetPath = "Assets/Data Sets/Other/ShopCatalogDatabase.asset";
         private const string SampleScenePath = "Assets/Scenes/SampleScene.unity";
         private const string SandboxScenePath = "Assets/_Project/Scenes/99_Sandbox_MarketUI.unity";
@@ -24,6 +25,7 @@ namespace StockSim.Editor
         {
             CreateOrUpdateShopCatalog();
             SyncBalanceConfigSurvivalDefaults();
+            SyncNewsDatabaseCatalysts();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
@@ -66,6 +68,20 @@ namespace StockSim.Editor
             cfg.ApplySurvivalDefaults();
             EditorUtility.SetDirty(cfg);
             Debug.Log("[Phase3A1DataSetup] Synced survival defaults onto MarketBalanceConfig.asset.");
+        }
+
+        private static void SyncNewsDatabaseCatalysts()
+        {
+            NewsDatabase newsDb = AssetDatabase.LoadAssetAtPath<NewsDatabase>(NewsAssetPath);
+            if (newsDb == null)
+            {
+                Debug.LogError("[Phase3A1DataSetup] Missing NewsDatabase at " + NewsAssetPath);
+                return;
+            }
+
+            newsDb.PopulateDefaultCatalystTemplates();
+            EditorUtility.SetDirty(newsDb);
+            Debug.Log($"[Phase3A1DataSetup] Synced {newsDb.CatalystTemplates.Count} Layer B catalyst templates onto NewsDatabase.asset.");
         }
 
         private static void WireScene(string scenePath, ShopCatalogDatabase shopDb)

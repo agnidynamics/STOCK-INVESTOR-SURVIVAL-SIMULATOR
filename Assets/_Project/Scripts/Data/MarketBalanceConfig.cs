@@ -79,6 +79,30 @@ namespace StockSim.Data
         [SerializeField] private int maxFamilyTimePerMemberPerDay = 1;
         [SerializeField] private int familyTimeMinutesPerAction = 60;
 
+        [Header("60-Day Pre-Sim & Dual-Layer Catalyst News (SDD v1.3)")]
+        [SerializeField] private int preSimTradingDays = 60;
+        [SerializeField] private int historicalBlurbCountMin = 2;
+        [SerializeField] private int historicalBlurbCountMax = 3;
+        [SerializeField] private double catalystMorningProbability = 0.65d;
+        [SerializeField] private double catalystBreakingProbability = 0.60d;
+        [SerializeField] private bool guaranteeDay1Catalyst = true;
+        [SerializeField] private double catalystMaterialityK = 0.14d;
+        [SerializeField] private double catalystNegativeAsymmetry = 1.20d;
+        [SerializeField] private double catalystVarianceMin = 0.90d;
+        [SerializeField] private double catalystVarianceMax = 1.10d;
+        [SerializeField] private double catalystStandardClamp = 0.20d;
+        [SerializeField] private double catalystExtremeClamp = 0.35d;
+        [SerializeField] private double catalystGapRatioMin = 0.15d;
+        [SerializeField] private double catalystGapRatioMax = 0.25d;
+        [SerializeField] private double catalystFadeProbability = 0.08d;
+        [SerializeField] private double catalystFadeOpenGapRatio = 0.18d;
+        [SerializeField] private double catalystFollowThroughFactor = 0.20d;
+        [SerializeField] private double catalystFollowThroughMinAbs = 0.04d;
+        [SerializeField] private double catalystBaseGovtContract = 0.04d;
+        [SerializeField] private double catalystBaseMajorDeal = 0.025d;
+        [SerializeField] private double catalystBaseEarnings = 0.03d;
+        [SerializeField] private double catalystBaseLawsuitOrRecall = 0.035d;
+
         public RiskTierBalanceData SafeTier => safeTier;
         public RiskTierBalanceData SteadyTier => steadyTier;
         public RiskTierBalanceData RiskyTier => riskyTier;
@@ -117,6 +141,28 @@ namespace StockSim.Data
         public int MoodCollapseThreshold => moodCollapseThreshold;
         public int MaxFamilyTimePerMemberPerDay => maxFamilyTimePerMemberPerDay;
         public int FamilyTimeMinutesPerAction => familyTimeMinutesPerAction;
+        public int PreSimTradingDays => preSimTradingDays;
+        public int HistoricalBlurbCountMin => historicalBlurbCountMin;
+        public int HistoricalBlurbCountMax => historicalBlurbCountMax;
+        public double CatalystMorningProbability => catalystMorningProbability;
+        public double CatalystBreakingProbability => catalystBreakingProbability;
+        public bool GuaranteeDay1Catalyst => guaranteeDay1Catalyst;
+        public double CatalystMaterialityK => catalystMaterialityK;
+        public double CatalystNegativeAsymmetry => catalystNegativeAsymmetry;
+        public double CatalystVarianceMin => catalystVarianceMin;
+        public double CatalystVarianceMax => catalystVarianceMax;
+        public double CatalystStandardClamp => catalystStandardClamp;
+        public double CatalystExtremeClamp => catalystExtremeClamp;
+        public double CatalystGapRatioMin => catalystGapRatioMin;
+        public double CatalystGapRatioMax => catalystGapRatioMax;
+        public double CatalystFadeProbability => catalystFadeProbability;
+        public double CatalystFadeOpenGapRatio => catalystFadeOpenGapRatio;
+        public double CatalystFollowThroughFactor => catalystFollowThroughFactor;
+        public double CatalystFollowThroughMinAbs => catalystFollowThroughMinAbs;
+        public double CatalystBaseGovtContract => catalystBaseGovtContract;
+        public double CatalystBaseMajorDeal => catalystBaseMajorDeal;
+        public double CatalystBaseEarnings => catalystBaseEarnings;
+        public double CatalystBaseLawsuitOrRecall => catalystBaseLawsuitOrRecall;
 
         public void ApplySddDefaults()
         {
@@ -163,6 +209,33 @@ namespace StockSim.Data
             moodCollapseThreshold = 10;
             maxFamilyTimePerMemberPerDay = 1;
             familyTimeMinutesPerAction = 60;
+            ApplyV13Defaults();
+        }
+
+        public void ApplyV13Defaults()
+        {
+            preSimTradingDays = 60;
+            historicalBlurbCountMin = 2;
+            historicalBlurbCountMax = 3;
+            catalystMorningProbability = 0.65d;
+            catalystBreakingProbability = 0.60d;
+            guaranteeDay1Catalyst = true;
+            catalystMaterialityK = 0.14d;
+            catalystNegativeAsymmetry = 1.20d;
+            catalystVarianceMin = 0.90d;
+            catalystVarianceMax = 1.10d;
+            catalystStandardClamp = 0.20d;
+            catalystExtremeClamp = 0.35d;
+            catalystGapRatioMin = 0.15d;
+            catalystGapRatioMax = 0.25d;
+            catalystFadeProbability = 0.08d;
+            catalystFadeOpenGapRatio = 0.18d;
+            catalystFollowThroughFactor = 0.20d;
+            catalystFollowThroughMinAbs = 0.04d;
+            catalystBaseGovtContract = 0.04d;
+            catalystBaseMajorDeal = 0.025d;
+            catalystBaseEarnings = 0.03d;
+            catalystBaseLawsuitOrRecall = 0.035d;
         }
 
         public MarketBalanceSettings ToCoreSettings()
@@ -206,7 +279,29 @@ namespace StockSim.Data
                 DefaultGiftMoodBoost = defaultGiftMoodBoost,
                 MoodCollapseThreshold = moodCollapseThreshold,
                 MaxFamilyTimePerMemberPerDay = maxFamilyTimePerMemberPerDay,
-                FamilyTimeMinutesPerAction = familyTimeMinutesPerAction
+                FamilyTimeMinutesPerAction = familyTimeMinutesPerAction,
+                PreSimTradingDays = preSimTradingDays,
+                HistoricalBlurbCountMin = historicalBlurbCountMin,
+                HistoricalBlurbCountMax = historicalBlurbCountMax,
+                CatalystMorningProbability = catalystMorningProbability,
+                CatalystBreakingProbability = catalystBreakingProbability,
+                GuaranteeDay1Catalyst = guaranteeDay1Catalyst,
+                CatalystMaterialityK = catalystMaterialityK,
+                CatalystNegativeAsymmetry = catalystNegativeAsymmetry,
+                CatalystVarianceMin = catalystVarianceMin,
+                CatalystVarianceMax = catalystVarianceMax,
+                CatalystStandardClamp = catalystStandardClamp,
+                CatalystExtremeClamp = catalystExtremeClamp,
+                CatalystGapRatioMin = catalystGapRatioMin,
+                CatalystGapRatioMax = catalystGapRatioMax,
+                CatalystFadeProbability = catalystFadeProbability,
+                CatalystFadeOpenGapRatio = catalystFadeOpenGapRatio,
+                CatalystFollowThroughFactor = catalystFollowThroughFactor,
+                CatalystFollowThroughMinAbs = catalystFollowThroughMinAbs,
+                CatalystBaseGovtContract = catalystBaseGovtContract,
+                CatalystBaseMajorDeal = catalystBaseMajorDeal,
+                CatalystBaseEarnings = catalystBaseEarnings,
+                CatalystBaseLawsuitOrRecall = catalystBaseLawsuitOrRecall
             };
         }
     }

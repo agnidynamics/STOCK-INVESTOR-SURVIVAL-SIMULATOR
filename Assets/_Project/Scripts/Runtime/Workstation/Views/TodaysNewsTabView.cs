@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using StockSim.Core.Market;
 using StockSim.Core.News;
@@ -19,6 +20,7 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private TMP_Text morningHeadlineText;
         [SerializeField] private TMP_Text morningBodyText;
         [SerializeField] private Transform morningPillsContainer;
+        [SerializeField] private Button viewMorningStockButton;
 
         [Header("Breaking News Card")]
         [SerializeField] private GameObject breakingEmptyState;
@@ -27,6 +29,7 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private TMP_Text breakingHeadlineText;
         [SerializeField] private TMP_Text breakingBodyText;
         [SerializeField] private Transform breakingPillsContainer;
+        [SerializeField] private Button viewBreakingStockButton;
 
         [Header("Shared Pill Template (Inactive)")]
         [SerializeField] private GameObject sectorPillTemplate;
@@ -34,11 +37,13 @@ namespace StockSim.Runtime.Workstation.Views
         private readonly List<GameObject> _morningPills = new List<GameObject>();
         private readonly List<GameObject> _breakingPills = new List<GameObject>();
         private MarketSessionController _session;
+        private Action<string> _onViewStockClicked;
 
-        public void Bind(MarketSessionController session)
+        public void Bind(MarketSessionController session, Action<string> onViewStockClicked = null)
         {
             Unbind();
             _session = session;
+            _onViewStockClicked = onViewStockClicked;
 
             if (_session != null)
             {
@@ -97,6 +102,7 @@ namespace StockSim.Runtime.Workstation.Views
                 if (morningHeadlineText != null) morningHeadlineText.text = morning.Entry.Headline;
                 if (morningBodyText != null) morningBodyText.text = morning.Entry.Body;
                 RebuildSectorPills(morningPillsContainer, _morningPills, morning.Entry);
+                BindViewStockButton(viewMorningStockButton, morning.Entry);
             }
             else
             {
@@ -104,6 +110,7 @@ namespace StockSim.Runtime.Workstation.Views
                 if (morningHeadlineText != null) morningHeadlineText.text = "No Morning News available.";
                 if (morningBodyText != null) morningBodyText.text = string.Empty;
                 ClearPills(_morningPills);
+                BindViewStockButton(viewMorningStockButton, null);
             }
 
             // Breaking News
@@ -121,10 +128,25 @@ namespace StockSim.Runtime.Workstation.Views
                 if (breakingHeadlineText != null) breakingHeadlineText.text = breaking.Entry.Headline;
                 if (breakingBodyText != null) breakingBodyText.text = breaking.Entry.Body;
                 RebuildSectorPills(breakingPillsContainer, _breakingPills, breaking.Entry);
+                BindViewStockButton(viewBreakingStockButton, breaking.Entry);
             }
             else
             {
                 ClearPills(_breakingPills);
+                BindViewStockButton(viewBreakingStockButton, null);
+            }
+        }
+
+        private void BindViewStockButton(Button button, NewsEntryData entry)
+        {
+            if (button == null) return;
+            bool show = entry != null && entry.IsCompanyCatalyst && !string.IsNullOrEmpty(entry.TargetCompanyId);
+            button.gameObject.SetActive(show);
+            button.onClick.RemoveAllListeners();
+            if (show)
+            {
+                string targetId = entry.TargetCompanyId;
+                button.onClick.AddListener(() => _onViewStockClicked?.Invoke(targetId));
             }
         }
 
@@ -133,6 +155,12 @@ namespace StockSim.Runtime.Workstation.Views
             ClearPills(spawnedList);
             if (container == null || sectorPillTemplate == null || entry == null) return;
 
+            if (entry.IsCompanyCatalyst && !string.IsNullOrEmpty(entry.TargetTicker))
+            {
+                SpawnCompanyCatalystPill(container, spawnedList, entry.TargetTicker, entry.TargetSector, entry.IsPositiveCatalyst);
+                return;
+            }
+
             for (int i = 0; i < entry.PositiveSectors.Count; i++)
             {
                 SpawnPill(container, spawnedList, entry.PositiveSectors[i], isPositive: true);
@@ -140,6 +168,32 @@ namespace StockSim.Runtime.Workstation.Views
             for (int i = 0; i < entry.NegativeSectors.Count; i++)
             {
                 SpawnPill(container, spawnedList, entry.NegativeSectors[i], isPositive: false);
+            }
+        }
+
+        private void SpawnCompanyCatalystPill(
+            Transform container,
+            List<GameObject> spawnedList,
+            string ticker,
+            MarketSector sector,
+            bool isPositive)
+        {
+            GameObject pill = Instantiate(sectorPillTemplate, container);
+            pill.SetActive(true);
+            spawnedList.Add(pill);
+
+            Image bg = pill.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = isPositive ? InvestorProTheme.PositivePillBg : InvestorProTheme.NegativePillBg;
+            }
+
+            TMP_Text label = pill.GetComponentInChildren<TMP_Text>();
+            if (label != null)
+            {
+                string sign = isPositive ? "+" : "-";
+                label.text = $"{sign} {ticker} ({sector.ToDisplayName()})";
+                label.color = isPositive ? InvestorProTheme.PositiveGreen : InvestorProTheme.NegativeRed;
             }
         }
 

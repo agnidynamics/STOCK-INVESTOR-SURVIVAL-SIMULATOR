@@ -25,6 +25,16 @@ namespace StockSim.Tests.EditMode
             var allIds = new HashSet<string>(StringComparer.Ordinal);
             ValidatePool(db.MorningNews, NewsType.Morning, allIds, minMultiSectorOpposing: 8);
             ValidatePool(db.BreakingNews, NewsType.Breaking, allIds, minMultiSectorOpposing: 4);
+
+            Assert.GreaterOrEqual(db.CatalystTemplates.Count, 12, "Expected at least 12 Layer B catalyst templates.");
+            foreach (var c in db.CatalystTemplates)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(c.TemplateId));
+                Assert.IsTrue(IsAsciiOnly(c.HeadlineTemplate), $"Non-ASCII catalyst headline: {c.TemplateId}");
+                Assert.IsTrue(IsAsciiOnly(c.BodyTemplate), $"Non-ASCII catalyst body: {c.TemplateId}");
+                Assert.IsFalse(c.HeadlineTemplate.Contains("%"), $"Catalyst headline spoiler: {c.TemplateId}");
+                Assert.IsFalse(c.BodyTemplate.Contains("%"), $"Catalyst body spoiler: {c.TemplateId}");
+            }
         }
 
         [Test]

@@ -112,6 +112,31 @@ namespace StockSim.Core.Market
         public int MaxFamilyTimePerMemberPerDay { get; set; } = 1;
         public int FamilyTimeMinutesPerAction { get; set; } = 60;
 
+        // 60-Day Pre-Sim & Dual-Layer Catalyst News (SDD v1.3 §3.4, §4.1-4.3)
+        public int PreSimTradingDays { get; set; } = 60;
+        public int HistoricalBlurbCountMin { get; set; } = 2;
+        public int HistoricalBlurbCountMax { get; set; } = 3;
+
+        public double CatalystMorningProbability { get; set; } = 0.65d;
+        public double CatalystBreakingProbability { get; set; } = 0.60d;
+        public bool GuaranteeDay1Catalyst { get; set; } = true;
+        public double CatalystMaterialityK { get; set; } = 0.14d;
+        public double CatalystNegativeAsymmetry { get; set; } = 1.20d;
+        public double CatalystVarianceMin { get; set; } = 0.90d;
+        public double CatalystVarianceMax { get; set; } = 1.10d;
+        public double CatalystStandardClamp { get; set; } = 0.20d;
+        public double CatalystExtremeClamp { get; set; } = 0.35d;
+        public double CatalystGapRatioMin { get; set; } = 0.15d;
+        public double CatalystGapRatioMax { get; set; } = 0.25d;
+        public double CatalystFadeProbability { get; set; } = 0.08d;
+        public double CatalystFadeOpenGapRatio { get; set; } = 0.18d;
+        public double CatalystFollowThroughFactor { get; set; } = 0.20d;
+        public double CatalystFollowThroughMinAbs { get; set; } = 0.04d;
+        public double CatalystBaseGovtContract { get; set; } = 0.04d;
+        public double CatalystBaseMajorDeal { get; set; } = 0.025d;
+        public double CatalystBaseEarnings { get; set; } = 0.03d;
+        public double CatalystBaseLawsuitOrRecall { get; set; } = 0.035d;
+
         public RiskTierBalance GetTierBalance(RiskTier tier)
         {
             switch (tier)
@@ -179,16 +204,76 @@ namespace StockSim.Core.Market
         public bool MorningFadeOccurred { get; set; }
         public bool HasNewsImpactToday { get; set; }
         public double AccumulatedNewsTargetImpact { get; set; }
+        public bool HasCatalystOverrideToday { get; set; }
+        public double ActiveCatalystClamp { get; set; }
+        public double PendingFollowThroughImpact { get; set; }
+        public ChartArchetype ChartArchetype { get; set; } = ChartArchetype.SteadyBlueChip;
 
         public List<HourlyPricePoint> TodayHourlyPoints { get; set; } = new List<HourlyPricePoint>(7);
         public List<IntradayPricePoint> TodayIntradayPoints { get; set; } = new List<IntradayPricePoint>(128);
         public List<DailyClosingPrice> DailyClosingHistory { get; set; } = new List<DailyClosingPrice>();
+        public List<string> HistoricalNewsBlurbs { get; set; } = new List<string>(3);
 
         public double TodayChangeUsd => MathUtil.Round2(CurrentPrice - PreviousClose);
 
         public double TodayChangePercent => PreviousClose > 0.0d
             ? MathUtil.Round2(((CurrentPrice - PreviousClose) / PreviousClose) * 100.0d)
             : 0.00d;
+
+        /// <summary>
+        /// Percentage return over the most recent 30 trading days of closing history.
+        /// </summary>
+        public double Get30DayTrendPercent()
+        {
+            if (DailyClosingHistory == null || DailyClosingHistory.Count < 2)
+            {
+                return PreviousClose > 0.0d
+                    ? MathUtil.Round2(((CurrentPrice - PreviousClose) / PreviousClose) * 100.0d)
+                    : 0.0d;
+            }
+
+            int endIdx = DailyClosingHistory.Count - 1;
+            int startIdx = Math.Max(0, endIdx - 30);
+            double startPrice = DailyClosingHistory[startIdx].ClosePrice;
+            double endPrice = DailyClosingHistory[endIdx].ClosePrice;
+            if (startPrice <= 0.0d) return 0.0d;
+            return MathUtil.Round2(((endPrice - startPrice) / startPrice) * 100.0d);
+        }
+
+        /// <summary>
+        /// Computes low and high closing prices across up to the last 60 trading days.
+        /// </summary>
+        public bool TryGet60DayRange(out double low, out double high)
+        {
+            low = 0.0d;
+            high = 0.0d;
+            if (DailyClosingHistory == null || DailyClosingHistory.Count == 0)
+            {
+                low = Math.Min(PreviousClose, CurrentPrice);
+                high = Math.Max(PreviousClose, CurrentPrice);
+                return low > 0.0d;
+            }
+
+            int startIdx = Math.Max(0, DailyClosingHistory.Count - 60);
+            double minP = double.MaxValue;
+            double maxP = double.MinValue;
+            for (int i = startIdx; i < DailyClosingHistory.Count; i++)
+            {
+                double p = DailyClosingHistory[i].ClosePrice;
+                if (p <= 0.0d) continue;
+                if (p < minP) minP = p;
+                if (p > maxP) maxP = p;
+            }
+
+            if (minP == double.MaxValue || maxP == double.MinValue)
+            {
+                return false;
+            }
+
+            low = minP;
+            high = maxP;
+            return true;
+        }
 
         public CompanyRuntimeState(CompanyDefinition definition)
         {

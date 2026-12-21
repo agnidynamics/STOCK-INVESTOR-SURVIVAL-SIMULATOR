@@ -4,7 +4,7 @@ namespace StockSim.Core.Persistence
 {
     public sealed class SaveDataDto
     {
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = 3;
 
         // Future-proof household & survival fields
         public double AvailableCash { get; set; } = 5000.00d;
@@ -64,6 +64,8 @@ namespace StockSim.Core.Persistence
     {
         public List<string> MorningPoolIds { get; set; } = new List<string>();
         public List<string> BreakingPoolIds { get; set; } = new List<string>();
+        public List<string> MorningCatalystPoolIds { get; set; } = new List<string>();
+        public List<string> BreakingCatalystPoolIds { get; set; } = new List<string>();
         public double CurrentBreakingNewsProbability { get; set; } = 0.30d;
         public int BreakingNewsCountThisWeek { get; set; }
         public string CurrentMorningNewsId { get; set; } = string.Empty;
@@ -72,6 +74,25 @@ namespace StockSim.Core.Persistence
         public double ScheduledBreakingTriggerSeconds { get; set; } = -1.0d;
         public bool BreakingTriggeredToday { get; set; }
         public List<string> TodayDisplayedNewsIds { get; set; } = new List<string>();
+        public string LastCatalystCompanyId { get; set; } = string.Empty;
+        public DynamicNewsSaveDto CurrentMorningCatalyst { get; set; }
+        public DynamicNewsSaveDto ScheduledBreakingCatalyst { get; set; }
+    }
+
+    public sealed class DynamicNewsSaveDto
+    {
+        public string NewsId { get; set; } = string.Empty;
+        public string Headline { get; set; } = string.Empty;
+        public string Body { get; set; } = string.Empty;
+        public int NewsType { get; set; }
+        public int CatalystType { get; set; }
+        public string TargetCompanyId { get; set; } = string.Empty;
+        public string TargetCompanyName { get; set; } = string.Empty;
+        public string TargetTicker { get; set; } = string.Empty;
+        public int TargetSector { get; set; }
+        public double DealValueUsd { get; set; }
+        public bool IsPositiveCatalyst { get; set; } = true;
+        public bool IsExtremeCatalyst { get; set; }
     }
 
     public sealed class HourlyPointSaveDto
@@ -104,6 +125,11 @@ namespace StockSim.Core.Persistence
         public bool MorningFadeOccurred { get; set; }
         public bool HasNewsImpactToday { get; set; }
         public double AccumulatedNewsTargetImpact { get; set; }
+        public bool HasCatalystOverrideToday { get; set; }
+        public double ActiveCatalystClamp { get; set; }
+        public double PendingFollowThroughImpact { get; set; }
+        public int ChartArchetype { get; set; }
+        public List<string> HistoricalNewsBlurbs { get; set; } = new List<string>();
         public List<HourlyPointSaveDto> TodayHourlyPoints { get; set; } = new List<HourlyPointSaveDto>();
         public List<IntradayPointSaveDto> TodayIntradayPoints { get; set; } = new List<IntradayPointSaveDto>();
         public List<DailyCloseSaveDto> DailyClosingHistory { get; set; } = new List<DailyCloseSaveDto>();

@@ -119,7 +119,7 @@ namespace StockSim.Runtime.Workstation.Views
                     () => SwitchToTab(InvestorProTab.Companies));
             }
 
-            if (todaysNewsTab != null) todaysNewsTab.Bind(sessionController);
+            if (todaysNewsTab != null) todaysNewsTab.Bind(sessionController, OpenStockInTrading);
 
             if (companyInfoModal != null)
             {
@@ -215,6 +215,14 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 companyInfoModal.Open(companyId);
             }
+        }
+
+        public void OpenStockInTrading(string companyId)
+        {
+            if (sessionController == null || string.IsNullOrEmpty(companyId)) return;
+            sessionController.SelectCompany(companyId);
+            SwitchToTab(InvestorProTab.Trading);
+            DismissBreakingToast();
         }
 
         public void OpenBuyModal(string companyId)

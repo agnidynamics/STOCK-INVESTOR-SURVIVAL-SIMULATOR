@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using StockSim.Core.Clock;
@@ -10,6 +11,7 @@ using StockSim.Core.News;
 using StockSim.Core.Portfolio;
 using StockSim.Data;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace StockSim.Runtime.Session
 {
@@ -39,10 +41,14 @@ namespace StockSim.Runtime.Session
 
         [Header("Session Settings")]
         [SerializeField] private bool autoInitializeOnAwake = true;
+        [SerializeField] private bool autoPersistSaveFile = true;
         [SerializeField] private int startYear = 2025;
         [SerializeField] private int startMonth = 6;
         [SerializeField] private int startDay = 2;
         [SerializeField] private ulong randomSeed = 7UL;
+
+        public const string SaveFileName = "stocksim_save.json";
+        public static string DefaultSaveFilePath => Path.Combine(Application.persistentDataPath, SaveFileName);
 
         private MarketSimulationSession _session;
         private CancellationTokenSource _pricingLoopCts;
@@ -166,7 +172,7 @@ namespace StockSim.Runtime.Session
             OnSpeedOrPauseChanged?.Invoke(speed, isPaused);
         }
 
-        public void InitializeSession()
+        public void InitializeSession(bool forceNewRun = false)
         {
             StopPricingLoop();
             if (_session != null)
@@ -198,12 +204,27 @@ namespace StockSim.Runtime.Session
                 new SeededRandomSource(seed),
                 startDate,
                 startInitialDay: false,
-                shopCatalog: shopCatalogDatabase != null ? shopCatalogDatabase.ToCoreDefinitions() : null);
+                shopCatalog: shopCatalogDatabase != null ? shopCatalogDatabase.ToCoreDefinitions() : null,
+                catalystTemplates: newsDatabase.ToCoreCatalystTemplates());
 
             SubscribeSessionEvents();
-            _session.Start();
 
-            if (_session.PricingEngine.Companies.Count > 0)
+            bool loadedFromDisk = !forceNewRun && ShouldPersistDiskSave() && TryLoadFromDiskInternal();
+            if (!loadedFromDisk)
+            {
+                _session.InitializeNewRun(seed);
+                if (ShouldPersistDiskSave())
+                {
+                    SaveToDisk();
+                }
+            }
+
+            if (_session.PricingEngine.Companies.Count > 0 && string.IsNullOrEmpty(SelectedCompanyId))
+            {
+                CompanyRuntimeState topCompany = GetCompaniesSortedByMarketCap()[0];
+                SelectedCompanyId = topCompany.Definition.CompanyId;
+            }
+            else if (_session.PricingEngine.Companies.Count > 0 && _session.PricingEngine.GetCompany(SelectedCompanyId) == null)
             {
                 CompanyRuntimeState topCompany = GetCompaniesSortedByMarketCap()[0];
                 SelectedCompanyId = topCompany.Definition.CompanyId;
@@ -217,8 +238,81 @@ namespace StockSim.Runtime.Session
             OnSessionInitialized?.Invoke();
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
 
             RestartPricingLoop();
+        }
+
+        private bool ShouldPersistDiskSave()
+        {
+            if (!autoPersistSaveFile) return false;
+            string sceneName = SceneManager.GetActiveScene().name ?? string.Empty;
+            return sceneName.IndexOf("Sandbox", StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
+        public bool SaveToDisk()
+        {
+            if (_session == null) return false;
+            try
+            {
+                string path = DefaultSaveFilePath;
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                string json = _session.ExportSaveJson(prettyPrint: true);
+                File.WriteAllText(path, json);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[MarketSessionController] Failed to write save file: {ex.Message}");
+                return false;
+            }
+        }
+
+        public bool TryLoadFromDisk()
+        {
+            if (_session == null) return false;
+            if (!TryLoadFromDiskInternal()) return false;
+
+            ClockController.NotifyExternalClockRestored();
+            OnMorningNewsPublished?.Invoke(CurrentMorningNews);
+            OnPricesUpdated?.Invoke();
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
+            RestartPricingLoop();
+            return true;
+        }
+
+        private bool TryLoadFromDiskInternal()
+        {
+            try
+            {
+                string path = DefaultSaveFilePath;
+                if (!File.Exists(path)) return false;
+                string json = File.ReadAllText(path);
+                if (string.IsNullOrWhiteSpace(json)) return false;
+                _session.LoadFromSaveJson(json);
+                SyncNewsCacheAfterLoad();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[MarketSessionController] Failed to load save file from disk (starting fresh): {ex.Message}");
+                return false;
+            }
+        }
+
+        public void ApplyDebugCashAndLoan(double newCash, double newLoan)
+        {
+            if (_session == null) return;
+            _session.Financials.AvailableCash = Math.Max(0.0d, MathUtil.Round2(newCash));
+            _session.Financials.OutstandingLoan = Math.Max(0.0d, MathUtil.Round2(newLoan));
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
         }
 
         private void StopPricingLoop()
@@ -353,6 +447,7 @@ namespace StockSim.Runtime.Session
             if (result.Success)
             {
                 OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -369,6 +464,7 @@ namespace StockSim.Runtime.Session
             {
                 OnPortfolioOrCashChanged?.Invoke();
                 OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -384,6 +480,7 @@ namespace StockSim.Runtime.Session
             if (result.Success)
             {
                 OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -399,6 +496,7 @@ namespace StockSim.Runtime.Session
             if (result.Success)
             {
                 OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -414,6 +512,7 @@ namespace StockSim.Runtime.Session
             if (result.Success)
             {
                 OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -437,11 +536,36 @@ namespace StockSim.Runtime.Session
         {
             if (_session == null || string.IsNullOrEmpty(json)) return;
             _session.LoadFromSaveJson(json);
+            SyncNewsCacheAfterLoad();
             ClockController.NotifyExternalClockRestored();
+            OnMorningNewsPublished?.Invoke(CurrentMorningNews);
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
             OnFamilyMoodChanged?.Invoke();
             RestartPricingLoop();
+        }
+
+        private void SyncNewsCacheAfterLoad()
+        {
+            if (_session == null) return;
+            NewsEntryData morning = _session.NewsScheduler.GetEntryById(_session.NewsScheduler.CurrentMorningNewsId);
+            CurrentMorningNews = morning != null
+                ? new NewsApplicationResult(morning, new List<SectorNewsOutcome>())
+                : null;
+
+            if (_session.NewsScheduler.BreakingTriggeredToday)
+            {
+                NewsEntryData breaking = _session.NewsScheduler.GetEntryById(_session.NewsScheduler.ScheduledBreakingNewsId);
+                CurrentBreakingNews = breaking != null
+                    ? new NewsApplicationResult(breaking, new List<SectorNewsOutcome>())
+                    : null;
+                CurrentBreakingNewsTriggerSeconds = _session.NewsScheduler.ScheduledBreakingTriggerSeconds;
+            }
+            else
+            {
+                CurrentBreakingNews = null;
+                CurrentBreakingNewsTriggerSeconds = -1.0d;
+            }
         }
 
         public CompanyRuntimeState GetSelectedCompanyState()
@@ -479,6 +603,7 @@ namespace StockSim.Runtime.Session
             {
                 _session.Financials.AvailableCash = cash;
                 OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -502,6 +627,7 @@ namespace StockSim.Runtime.Session
             {
                 _session.Financials.AvailableCash = cash;
                 OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
             }
             return result;
         }
@@ -722,6 +848,7 @@ namespace StockSim.Runtime.Session
             ClockController.SyncBroadcastCacheAndNotify();
             OnPortfolioOrCashChanged?.Invoke();
             OnFamilyMoodChanged?.Invoke();
+            if (ShouldPersistDiskSave()) SaveToDisk();
         }
 
         private void HandleDemoMilestoneReached(RunSummarySnapshot summary)

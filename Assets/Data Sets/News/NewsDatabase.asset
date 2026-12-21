@@ -422,3 +422,154 @@ MonoBehaviour:
     newsType: 1
     positiveSectors: 0400000006000000i
     negativeSectors: 03000000i
+  catalystTemplates:
+  - templateId: CAT_M_01
+    newsType: 0
+    catalystType: 1
+    isPositive: 1
+    isExtreme: 0
+    dealValueMinUsd: 2500000000
+    dealValueMaxUsd: 6000000000
+    eligibleSectors: 050000000000000003000000i
+    headlineTemplate: US Government awards {DealFormatted} multi-year contract to {Company} ({Ticker})
+    bodyTemplate: Federal procurement officials finalized a {DealFormatted} multi-year {Sector} agreement with {Company} ({Ticker}), expanding its long-term revenue backlog.
+  - templateId: CAT_M_02
+    newsType: 0
+    catalystType: 2
+    isPositive: 1
+    isExtreme: 0
+    dealValueMinUsd: 1200000000
+    dealValueMaxUsd: 4500000000
+    eligibleSectors: 000000000900000004000000i
+    headlineTemplate: '{Company} ({Ticker}) signs {DealFormatted} global supply partnership'
+    bodyTemplate: '{Company} ({Ticker}) announced a {DealFormatted} commercial distribution agreement across major international {Sector} accounts.'
+  - templateId: CAT_M_03
+    newsType: 0
+    catalystType: 3
+    isPositive: 1
+    isExtreme: 0
+    dealValueMinUsd: 600000000
+    dealValueMaxUsd: 2400000000
+    eligibleSectors: 
+    headlineTemplate: '{Company} ({Ticker}) beats quarterly forecast by {DealFormatted} in net bookings'
+    bodyTemplate: Stronger customer demand pushed {Company} ({Ticker}) quarterly {Sector} bookings {DealFormatted} ahead of consensus estimates.
+  - templateId: CAT_M_04
+    newsType: 0
+    catalystType: 2
+    isPositive: 1
+    isExtreme: 0
+    dealValueMinUsd: 900000000
+    dealValueMaxUsd: 3500000000
+    eligibleSectors: 010000000700000006000000i
+    headlineTemplate: '{Company} ({Ticker}) secures {DealFormatted} flagship product distribution deal'
+    bodyTemplate: Hospital and retail buyers committed {DealFormatted} in multi-year volume orders from {Company} ({Ticker}) within {Sector} markets.
+  - templateId: CAT_M_05
+    newsType: 0
+    catalystType: 1
+    isPositive: 1
+    isExtreme: 1
+    dealValueMinUsd: 4000000000
+    dealValueMaxUsd: 8000000000
+    eligibleSectors: 0500000003000000i
+    headlineTemplate: Pentagon clears {DealFormatted} next-gen program for {Company} ({Ticker})
+    bodyTemplate: Defense and infrastructure planners cleared a landmark {DealFormatted} modernization award to {Company} ({Ticker}) in the {Sector} division.
+  - templateId: CAT_M_06
+    newsType: 0
+    catalystType: 4
+    isPositive: 0
+    isExtreme: 0
+    dealValueMinUsd: 800000000
+    dealValueMaxUsd: 3200000000
+    eligibleSectors: 040000000100000006000000i
+    headlineTemplate: '{Company} ({Ticker}) faces {DealFormatted} product recall liability'
+    bodyTemplate: Quality inspectors flagged component defects at {Company} ({Ticker}), creating an estimated {DealFormatted} remediation cost across {Sector} units.
+  - templateId: CAT_M_07
+    newsType: 0
+    catalystType: 4
+    isPositive: 0
+    isExtreme: 0
+    dealValueMinUsd: 1000000000
+    dealValueMaxUsd: 3800000000
+    eligibleSectors: 020000000000000009000000i
+    headlineTemplate: Regulators levy {DealFormatted} compliance penalty against {Company} ({Ticker})
+    bodyTemplate: Authorities issued a {DealFormatted} enforcement settlement targeting {Company} ({Ticker}) data and {Sector} reporting controls.
+  - templateId: CAT_M_08
+    newsType: 0
+    catalystType: 3
+    isPositive: 0
+    isExtreme: 0
+    dealValueMinUsd: 500000000
+    dealValueMaxUsd: 2200000000
+    eligibleSectors: 
+    headlineTemplate: '{Company} ({Ticker}) slashes guidance citing {DealFormatted} order shortfall'
+    bodyTemplate: Management at {Company} ({Ticker}) warned investors of a {DealFormatted} delayed order backlog across its {Sector} portfolio.
+  - templateId: CAT_M_09
+    newsType: 0
+    catalystType: 2
+    isPositive: 0
+    isExtreme: 0
+    dealValueMinUsd: 1200000000
+    dealValueMaxUsd: 4000000000
+    eligibleSectors: 050000000300000008000000i
+    headlineTemplate: '{Company} ({Ticker}) loses {DealFormatted} renewal bid to rival consortium'
+    bodyTemplate: Key anchor clients declined to renew a {DealFormatted} {Sector} service contract previously operated by {Company} ({Ticker}).
+  - templateId: CAT_B_01
+    newsType: 1
+    catalystType: 2
+    isPositive: 1
+    isExtreme: 0
+    dealValueMinUsd: 1500000000
+    dealValueMaxUsd: 4800000000
+    eligibleSectors: 
+    headlineTemplate: 'URGENT: {Company} ({Ticker}) inks {DealFormatted} enterprise buyout contract'
+    bodyTemplate: Mid-session filings confirmed {Company} ({Ticker}) secured an unexpected {DealFormatted} {Sector} commercial contract effective immediately.
+  - templateId: CAT_B_02
+    newsType: 1
+    catalystType: 1
+    isPositive: 1
+    isExtreme: 0
+    dealValueMinUsd: 2000000000
+    dealValueMaxUsd: 5500000000
+    eligibleSectors: 050000000000000001000000i
+    headlineTemplate: 'FLASH: Federal agency awards {DealFormatted} emergency contract to {Company} ({Ticker})'
+    bodyTemplate: Washington officials announced an accelerated {DealFormatted} {Sector} award for {Company} ({Ticker}) during midday trading.
+  - templateId: CAT_B_03
+    newsType: 1
+    catalystType: 3
+    isPositive: 1
+    isExtreme: 1
+    dealValueMinUsd: 1800000000
+    dealValueMaxUsd: 5000000000
+    eligibleSectors: 
+    headlineTemplate: 'FLASH: {Company} ({Ticker}) unveils {DealFormatted} share buyback and profit raise'
+    bodyTemplate: Board directors at {Company} ({Ticker}) authorized a {DealFormatted} capital return plan alongside higher {Sector} margin guidance.
+  - templateId: CAT_B_04
+    newsType: 1
+    catalystType: 4
+    isPositive: 0
+    isExtreme: 0
+    dealValueMinUsd: 1000000000
+    dealValueMaxUsd: 3600000000
+    eligibleSectors: 
+    headlineTemplate: 'ALERT: Federal court orders {DealFormatted} antitrust fine on {Company} ({Ticker})'
+    bodyTemplate: A mid-day ruling imposed a {DealFormatted} penalty on {Company} ({Ticker}), pressuring {Sector} sentiment across the trading floor.
+  - templateId: CAT_B_05
+    newsType: 1
+    catalystType: 4
+    isPositive: 0
+    isExtreme: 1
+    dealValueMinUsd: 2200000000
+    dealValueMaxUsd: 6000000000
+    eligibleSectors: 040000000700000003000000i
+    headlineTemplate: 'URGENT: Operations halt at {Company} ({Ticker}) flags {DealFormatted} exposure'
+    bodyTemplate: Safety regulators ordered temporary shutdowns at key {Company} ({Ticker}) {Sector} facilities representing {DealFormatted} in annual output.
+  - templateId: CAT_B_06
+    newsType: 1
+    catalystType: 3
+    isPositive: 0
+    isExtreme: 0
+    dealValueMinUsd: 700000000
+    dealValueMaxUsd: 2500000000
+    eligibleSectors: 
+    headlineTemplate: 'ALERT: {Company} ({Ticker}) CFO flags {DealFormatted} margin write-down'
+    bodyTemplate: An unscheduled filing from {Company} ({Ticker}) revealed a {DealFormatted} {Sector} inventory impairment for the current quarter.
