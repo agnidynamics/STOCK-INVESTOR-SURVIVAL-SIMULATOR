@@ -107,6 +107,7 @@ namespace StockSim.Editor
                     "ShopModalPanel",
                     "MorningStatementModalPanel",
                     "FamilyDialogueModalPanel",
+                    "DaughterInterruptionModalPanel",
                     "OutcomeModalPanel",
                     "SleepFadeOverlay"
                 };
@@ -122,13 +123,52 @@ namespace StockSim.Editor
                 ShopModalView shopModal = BuildShopModal(root.transform);
                 MorningStatementModalView morningModal = BuildMorningStatementModal(root.transform);
                 FamilyDialogueModalView dialogueModal = BuildFamilyDialogueModal(root.transform);
+                DaughterInterruptionModalView daughterInterruptModal = BuildDaughterInterruptionModal(root.transform);
                 OutcomeModalView outcomeModal = BuildOutcomeModal(root.transform);
                 CanvasGroup fadeOverlay = BuildSleepFadeOverlay(root.transform);
 
-                // Ensure SubtitleStrip renders cleanly above modals (below SleepFadeOverlay)
+                // Ensure SubtitleStrip has a crisp dark translucent scrim and renders cleanly above modals & Trading Mode
                 Transform subTr = root.transform.Find("SubtitleStrip");
                 if (subTr != null)
                 {
+                    RectTransform subRt = subTr.GetComponent<RectTransform>();
+                    if (subRt != null)
+                    {
+                        subRt.anchoredPosition = new Vector2(0f, 114f);
+                        subRt.sizeDelta = new Vector2(0f, 58f);
+                    }
+                    Image subBg = subTr.GetComponent<Image>();
+                    if (subBg != null)
+                    {
+                        subBg.sprite = _pillSprite;
+                        subBg.type = Image.Type.Sliced;
+                        subBg.color = new Color(10f / 255f, 16f / 255f, 26f / 255f, 0.78f);
+                        subBg.raycastTarget = false;
+                    }
+                    CanvasGroup subCg = subTr.GetComponent<CanvasGroup>();
+                    if (subCg != null)
+                    {
+                        subCg.blocksRaycasts = false;
+                        subCg.interactable = false;
+                    }
+                    Transform subTxtTr = subTr.Find("SubtitleText");
+                    if (subTxtTr != null)
+                    {
+                        RectTransform stRt = subTxtTr.GetComponent<RectTransform>();
+                        if (stRt != null)
+                        {
+                            stRt.anchorMin = Vector2.zero;
+                            stRt.anchorMax = Vector2.one;
+                            stRt.offsetMin = new Vector2(24f, 8f);
+                            stRt.offsetMax = new Vector2(-24f, -8f);
+                        }
+                        TMP_Text subTmp = subTxtTr.GetComponent<TMP_Text>();
+                        if (subTmp != null)
+                        {
+                            subTmp.color = InvestorProTheme.TextPrimary;
+                            subTmp.raycastTarget = false;
+                        }
+                    }
                     subTr.SetSiblingIndex(Mathf.Max(0, fadeOverlay.transform.GetSiblingIndex()));
                 }
 
@@ -145,6 +185,7 @@ namespace StockSim.Editor
                 so.FindProperty("shopModal").objectReferenceValue = shopModal;
                 so.FindProperty("morningStatementModal").objectReferenceValue = morningModal;
                 so.FindProperty("familyDialogueModal").objectReferenceValue = dialogueModal;
+                so.FindProperty("daughterInterruptionModal").objectReferenceValue = daughterInterruptModal;
                 so.FindProperty("outcomeModal").objectReferenceValue = outcomeModal;
                 so.FindProperty("outingPhotoCatalog").objectReferenceValue = outingCatalog;
                 so.FindProperty("sleepFadeOverlay").objectReferenceValue = fadeOverlay;
@@ -1063,6 +1104,113 @@ namespace StockSim.Editor
             return view;
         }
 
+        private static DaughterInterruptionModalView BuildDaughterInterruptionModal(Transform parent)
+        {
+            GameObject modal = CreateModalShell("DaughterInterruptionModalPanel", parent, new Vector2(840f, 580f), out Image card, out _);
+            AddTopAccent(card.transform, InvestorProTheme.WarningAmber);
+
+            Image badgeBg = CreateRoundedImage("Badge", card.transform, InvestorProTheme.BadgeSteadyBg, _pillSprite);
+            SetTopLeftRect(badgeBg.rectTransform, 32f, -24f, 228f, 28f);
+            TMP_Text badgeTxt = CreateText("Text", badgeBg.transform, "FAMILY INTERRUPTION", 13f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.Center);
+            StretchFull(badgeTxt.rectTransform);
+
+            TMP_Text moodTxt = CreateText("MoodText", card.transform, "Daughter Mood: 50% (Neutral)", 17f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineRight);
+            moodTxt.rectTransform.anchorMin = new Vector2(0.45f, 1f);
+            moodTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            moodTxt.rectTransform.pivot = new Vector2(1f, 1f);
+            moodTxt.rectTransform.anchoredPosition = new Vector2(-32f, -24f);
+            moodTxt.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            TMP_Text titleTxt = CreateText("Title", card.transform, "Your Daughter Needs You", 28f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(titleTxt.rectTransform, 32f, -62f, 776f, 38f);
+
+            Image quoteBox = CreateCardBox("RequestBox", card.transform, 32f, -108f, -64f, 78f, InvestorProTheme.BarNavy);
+            TMP_Text requestTxt = CreateText("RequestText", quoteBox.transform, "\"Daddy, can we play? Or can you buy me a toy?\"", 20f, FontStyles.Italic, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            StretchPadding(requestTxt.rectTransform, 22f, 10f);
+
+            // 3 Choice Cards Container
+            GameObject stack = CreateRect("ChoicesStack", card.transform);
+            RectTransform stRt = stack.GetComponent<RectTransform>();
+            stRt.anchorMin = new Vector2(0f, 1f);
+            stRt.anchorMax = new Vector2(1f, 1f);
+            stRt.pivot = new Vector2(0.5f, 1f);
+            stRt.anchoredPosition = new Vector2(0f, -206f);
+            stRt.sizeDelta = new Vector2(-64f, 286f);
+            var vlg = stack.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 14f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            BuildInterruptChoiceCard(stack.transform, "BuyToyCard", "Buy Her a Toy ($25)", "0 min lost  |  +10 Daughter mood  |  Calm 24 hrs", InvestorProTheme.BuyGreenBg, InvestorProTheme.PositiveGreen, out Button toyBtn, out TMP_Text toyLbl, out TMP_Text toyHint);
+            BuildInterruptChoiceCard(stack.transform, "HugCard", "Hug Her (5 min)", "$0  |  +5 min  |  +0 mood  |  Calm 2 hrs", InvestorProTheme.InfoBtnBg, InvestorProTheme.AccentCyanBright, out Button hugBtn, out TMP_Text hugLbl, out TMP_Text hugHint);
+            BuildInterruptChoiceCard(stack.transform, "PlayCard", "Play With Her (1 hr)", "$0  |  +60 min  |  +5 Daughter mood  |  Calm 18 hrs", InvestorProTheme.AccentCyan, InvestorProTheme.PositiveGreen, out Button playBtn, out TMP_Text playLbl, out TMP_Text playHint);
+
+            TMP_Text feedbackTxt = CreateText("FeedbackText", card.transform, "Choose how to respond to continue.", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
+            RectTransform fbRt = feedbackTxt.rectTransform;
+            fbRt.anchorMin = new Vector2(0f, 0f);
+            fbRt.anchorMax = new Vector2(1f, 0f);
+            fbRt.pivot = new Vector2(0.5f, 0f);
+            fbRt.anchoredPosition = new Vector2(0f, 20f);
+            fbRt.sizeDelta = new Vector2(-64f, 28f);
+
+            var view = modal.AddComponent<DaughterInterruptionModalView>();
+            var so = new SerializedObject(view);
+            so.FindProperty("badgeText").objectReferenceValue = badgeTxt;
+            so.FindProperty("titleText").objectReferenceValue = titleTxt;
+            so.FindProperty("moodText").objectReferenceValue = moodTxt;
+            so.FindProperty("requestText").objectReferenceValue = requestTxt;
+            so.FindProperty("feedbackText").objectReferenceValue = feedbackTxt;
+            so.FindProperty("buyToyButton").objectReferenceValue = toyBtn;
+            so.FindProperty("buyToyLabel").objectReferenceValue = toyLbl;
+            so.FindProperty("buyToyHintText").objectReferenceValue = toyHint;
+            so.FindProperty("hugButton").objectReferenceValue = hugBtn;
+            so.FindProperty("hugLabel").objectReferenceValue = hugLbl;
+            so.FindProperty("hugHintText").objectReferenceValue = hugHint;
+            so.FindProperty("playButton").objectReferenceValue = playBtn;
+            so.FindProperty("playLabel").objectReferenceValue = playLbl;
+            so.FindProperty("playHintText").objectReferenceValue = playHint;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            modal.SetActive(false);
+            return view;
+        }
+
+        private static void BuildInterruptChoiceCard(
+            Transform parent,
+            string name,
+            string label,
+            string hint,
+            Color btnColor,
+            Color hintColor,
+            out Button button,
+            out TMP_Text labelText,
+            out TMP_Text hintText)
+        {
+            Image cardBg = CreateRoundedImage(name, parent, InvestorProTheme.CardRowEven, _cardSprite);
+            cardBg.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
+
+            button = CreateCompactButton("ActionBtn", cardBg.transform, label, 280f, 54f, btnColor, InvestorProTheme.TextPrimary, 18f, out _, out labelText);
+            RectTransform bRt = button.GetComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0f, 0.5f);
+            bRt.anchorMax = new Vector2(0f, 0.5f);
+            bRt.pivot = new Vector2(0f, 0.5f);
+            bRt.anchoredPosition = new Vector2(18f, 0f);
+            bRt.sizeDelta = new Vector2(280f, 54f);
+
+            hintText = CreateText("Hint", cardBg.transform, hint, 15f, FontStyles.Bold, hintColor, TextAlignmentOptions.MidlineLeft);
+            hintText.enableAutoSizing = true;
+            hintText.fontSizeMin = 12.5f;
+            hintText.fontSizeMax = 15f;
+            hintText.textWrappingMode = TextWrappingModes.NoWrap;
+            RectTransform hRt = hintText.rectTransform;
+            hRt.anchorMin = new Vector2(0f, 0f);
+            hRt.anchorMax = new Vector2(1f, 1f);
+            hRt.offsetMin = new Vector2(318f, 10f);
+            hRt.offsetMax = new Vector2(-18f, -10f);
+        }
+
         private static OutcomeModalView BuildOutcomeModal(Transform parent)
         {
             GameObject modal = CreateModalShell("OutcomeModalPanel", parent, new Vector2(960f, 650f), out Image card, out _);
@@ -1257,6 +1405,7 @@ namespace StockSim.Editor
 
             // Wire reusable FamilyCutsceneRig (decoupled anchors for future 1BHK & .fbx swap)
             GameObject wifeObj = FindGameObjectInScene(scene, "NPC_Wife");
+            GameObject daughterObj = FindGameObjectInScene(scene, "NPC_Daughter");
             PlayerFpsController fpsCtrl = FindInScene<PlayerFpsController>(scene);
             FamilyTimeCutsceneController cutsceneCtrl = SetupFamilyCutsceneRig(scene, wifeObj, fpsCtrl);
 
@@ -1264,6 +1413,7 @@ namespace StockSim.Editor
             {
                 var uSo = new SerializedObject(uiCoord);
                 uSo.FindProperty("familyCutsceneController").objectReferenceValue = cutsceneCtrl;
+                uSo.FindProperty("npcDaughterTransform").objectReferenceValue = daughterObj != null ? daughterObj.transform : null;
                 uSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(uiCoord);
             }

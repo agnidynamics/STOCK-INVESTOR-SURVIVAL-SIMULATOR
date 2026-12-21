@@ -92,6 +92,8 @@ namespace StockSim.Runtime.Session
         public event Action<ActiveSpikeAndFadeTip> OnWifeTipTriggered;
         public event Action<int> OnEveningFamilyTimeCompleted;
         public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
+        public event Action<DaughterInterruptionEvent> OnDaughterInterruptionTriggered;
+        public event Action<DaughterInterruptionResolutionResult> OnDaughterInterruptionResolved;
         public event Action OnPortfolioOrCashChanged;
         public event Action<double, bool> OnSpeedOrPauseChanged;
         public event Action<string> OnCompanySelected;
@@ -578,6 +580,27 @@ namespace StockSim.Runtime.Session
             return result;
         }
 
+        public DaughterInterruptionEvent TriggerDaughterInterruptionCheckNow()
+        {
+            if (_session == null) return null;
+            return _session.TriggerDaughterInterruptionCheckNow();
+        }
+
+        public DaughterInterruptionResolutionResult ResolveDaughterInterruption(DaughterInterruptionChoice choice)
+        {
+            if (_session == null) return new DaughterInterruptionResolutionResult(false, "Session not initialized.", choice);
+            DaughterInterruptionResolutionResult result = ClockController.ResolveDaughterInterruption(choice);
+            OnPricesUpdated?.Invoke();
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+                RestartPricingLoop();
+            }
+            return result;
+        }
+
         public IReadOnlyList<ShopItemDefinition> GetShopCatalog()
         {
             return _session != null ? _session.Survival.Catalog : Array.Empty<ShopItemDefinition>();
@@ -795,6 +818,8 @@ namespace StockSim.Runtime.Session
             _session.OnWifeTipTriggered += HandleWifeTipTriggered;
             _session.OnEveningFamilyTimeCompleted += HandleEveningFamilyTimeCompleted;
             _session.OnWeekendOutingCompleted += HandleWeekendOutingCompleted;
+            _session.OnDaughterInterruptionTriggered += HandleDaughterInterruptionTriggered;
+            _session.OnDaughterInterruptionResolved += HandleDaughterInterruptionResolved;
             _session.OnMarketOpened += HandleMarketOpened;
             _session.OnMarketClosed += HandleMarketClosed;
             _session.OnDayRolledOver += HandleDayRolledOver;
@@ -818,6 +843,8 @@ namespace StockSim.Runtime.Session
             _session.OnWifeTipTriggered -= HandleWifeTipTriggered;
             _session.OnEveningFamilyTimeCompleted -= HandleEveningFamilyTimeCompleted;
             _session.OnWeekendOutingCompleted -= HandleWeekendOutingCompleted;
+            _session.OnDaughterInterruptionTriggered -= HandleDaughterInterruptionTriggered;
+            _session.OnDaughterInterruptionResolved -= HandleDaughterInterruptionResolved;
             _session.OnMarketOpened -= HandleMarketOpened;
             _session.OnMarketClosed -= HandleMarketClosed;
             _session.OnDayRolledOver -= HandleDayRolledOver;
@@ -864,6 +891,18 @@ namespace StockSim.Runtime.Session
         private void HandleWeekendOutingCompleted(WeekendOutingResult result)
         {
             OnWeekendOutingCompleted?.Invoke(result);
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
+        }
+
+        private void HandleDaughterInterruptionTriggered(DaughterInterruptionEvent evt)
+        {
+            OnDaughterInterruptionTriggered?.Invoke(evt);
+        }
+
+        private void HandleDaughterInterruptionResolved(DaughterInterruptionResolutionResult result)
+        {
+            OnDaughterInterruptionResolved?.Invoke(result);
             OnPortfolioOrCashChanged?.Invoke();
             OnFamilyMoodChanged?.Invoke();
         }

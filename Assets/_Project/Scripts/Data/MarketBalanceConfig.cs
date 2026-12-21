@@ -127,6 +127,19 @@ namespace StockSim.Data
         [SerializeField] private int eveningFamilyTimeMinBoost = 1;
         [SerializeField] private int eveningFamilyTimeMaxBoost = 2;
 
+        [Header("Sprint 3B-3: Daughter Interruption (SDD v1.3)")]
+        [SerializeField] private int daughterInterruptMoodThreshold = 55;
+        [SerializeField] private int daughterInterruptRepeatMinutes = 45;
+        [SerializeField] private double daughterToyCostUsd = 25.00d;
+        [SerializeField] private int daughterToyMoodBoost = 10;
+        [SerializeField] private double daughterToyCalmHours = 24.0d;
+        [SerializeField] private int daughterHugTimeMinutes = 5;
+        [SerializeField] private int daughterHugMoodBoost = 0;
+        [SerializeField] private double daughterHugCalmHours = 2.0d;
+        [SerializeField] private int daughterPlayInterruptTimeMinutes = 60;
+        [SerializeField] private int daughterPlayInterruptMoodBoost = 5;
+        [SerializeField] private double daughterPlayInterruptCalmHours = 18.0d;
+
         public RiskTierBalanceData SafeTier => safeTier;
         public RiskTierBalanceData SteadyTier => steadyTier;
         public RiskTierBalanceData RiskyTier => riskyTier;
@@ -209,6 +222,17 @@ namespace StockSim.Data
         public double EveningFamilyTimeStartSeconds => eveningFamilyTimeStartSeconds;
         public int EveningFamilyTimeMinBoost => eveningFamilyTimeMinBoost;
         public int EveningFamilyTimeMaxBoost => eveningFamilyTimeMaxBoost;
+        public int DaughterInterruptMoodThreshold => daughterInterruptMoodThreshold;
+        public int DaughterInterruptRepeatMinutes => daughterInterruptRepeatMinutes;
+        public double DaughterToyCostUsd => daughterToyCostUsd;
+        public int DaughterToyMoodBoost => daughterToyMoodBoost;
+        public double DaughterToyCalmHours => daughterToyCalmHours;
+        public int DaughterHugTimeMinutes => daughterHugTimeMinutes;
+        public int DaughterHugMoodBoost => daughterHugMoodBoost;
+        public double DaughterHugCalmHours => daughterHugCalmHours;
+        public int DaughterPlayInterruptTimeMinutes => daughterPlayInterruptTimeMinutes;
+        public int DaughterPlayInterruptMoodBoost => daughterPlayInterruptMoodBoost;
+        public double DaughterPlayInterruptCalmHours => daughterPlayInterruptCalmHours;
 
         public void ApplySddDefaults()
         {
@@ -304,6 +328,17 @@ namespace StockSim.Data
             eveningFamilyTimeStartSeconds = 61200.0d;
             eveningFamilyTimeMinBoost = 1;
             eveningFamilyTimeMaxBoost = 2;
+            daughterInterruptMoodThreshold = 55;
+            daughterInterruptRepeatMinutes = 45;
+            daughterToyCostUsd = 25.00d;
+            daughterToyMoodBoost = 10;
+            daughterToyCalmHours = 24.0d;
+            daughterHugTimeMinutes = 5;
+            daughterHugMoodBoost = 0;
+            daughterHugCalmHours = 2.0d;
+            daughterPlayInterruptTimeMinutes = 60;
+            daughterPlayInterruptMoodBoost = 5;
+            daughterPlayInterruptCalmHours = 18.0d;
         }
 
         public MarketBalanceSettings ToCoreSettings()
@@ -391,7 +426,18 @@ namespace StockSim.Data
                 EveningFamilyTimeCutoffSeconds = eveningFamilyTimeCutoffSeconds,
                 EveningFamilyTimeStartSeconds = eveningFamilyTimeStartSeconds,
                 EveningFamilyTimeMinBoost = eveningFamilyTimeMinBoost,
-                EveningFamilyTimeMaxBoost = eveningFamilyTimeMaxBoost
+                EveningFamilyTimeMaxBoost = eveningFamilyTimeMaxBoost,
+                DaughterInterruptMoodThreshold = daughterInterruptMoodThreshold,
+                DaughterInterruptRepeatMinutes = daughterInterruptRepeatMinutes,
+                DaughterToyCostUsd = daughterToyCostUsd,
+                DaughterToyMoodBoost = daughterToyMoodBoost,
+                DaughterToyCalmHours = daughterToyCalmHours,
+                DaughterHugTimeMinutes = daughterHugTimeMinutes,
+                DaughterHugMoodBoost = daughterHugMoodBoost,
+                DaughterHugCalmHours = daughterHugCalmHours,
+                DaughterPlayInterruptTimeMinutes = daughterPlayInterruptTimeMinutes,
+                DaughterPlayInterruptMoodBoost = daughterPlayInterruptMoodBoost,
+                DaughterPlayInterruptCalmHours = daughterPlayInterruptCalmHours
             };
         }
     }

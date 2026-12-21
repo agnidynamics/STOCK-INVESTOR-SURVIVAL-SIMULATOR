@@ -106,3 +106,14 @@ MonoBehaviour:
   eveningFamilyTimeStartSeconds: 61200
   eveningFamilyTimeMinBoost: 1
   eveningFamilyTimeMaxBoost: 2
+  daughterInterruptMoodThreshold: 55
+  daughterInterruptRepeatMinutes: 45
+  daughterToyCostUsd: 25
+  daughterToyMoodBoost: 10
+  daughterToyCalmHours: 24
+  daughterHugTimeMinutes: 5
+  daughterHugMoodBoost: 0
+  daughterHugCalmHours: 2
+  daughterPlayInterruptTimeMinutes: 60
+  daughterPlayInterruptMoodBoost: 5
+  daughterPlayInterruptCalmHours: 18

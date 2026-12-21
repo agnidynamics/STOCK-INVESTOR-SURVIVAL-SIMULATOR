@@ -178,6 +178,27 @@ namespace StockSim.Runtime.Workstation.Views
             return false;
         }
 
+        /// <summary>
+        /// Safely aborts Trading Mode (SDD v1.3 §6.2): cancels any open unconfirmed TradeModal or
+        /// CompanyInfoModal with zero cash/holding mutation, clears TMP_InputField focus, and disables
+        /// the virtual cursor cleanly.
+        /// </summary>
+        public void ForceExitTradingMode(string reason)
+        {
+            if (tradeModal != null && tradeModal.IsOpen)
+            {
+                tradeModal.Close();
+            }
+
+            if (companyInfoModal != null && companyInfoModal.IsOpen)
+            {
+                companyInfoModal.Close();
+            }
+
+            cursorController?.ClearTextInputFocus();
+            SetTradingModeActive(false);
+        }
+
         private void HandleExitDeskRequested()
         {
             OnExitDeskRequested?.Invoke();

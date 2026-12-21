@@ -1490,7 +1490,7 @@ namespace StockSim.Editor
             range60Card.fontSizeMax = 20f;
             range60Card.overflowMode = TextOverflowModes.Overflow;
 
-            TMP_Text dayChange = CreateText("DayChange", card.transform, "+$0.00 (0.00%)", 18f, FontStyles.Bold, InvestorProTheme.NeutralSlate, TextAlignmentOptions.MidlineRight);
+            TMP_Text dayChange = CreateText("DayChange", card.transform, "Today: +$0.00 (0.00%)", 18f, FontStyles.Bold, InvestorProTheme.NeutralSlate, TextAlignmentOptions.MidlineRight);
             dayChange.rectTransform.anchorMin = new Vector2(1f, 1f);
             dayChange.rectTransform.anchorMax = new Vector2(1f, 1f);
             dayChange.rectTransform.pivot = new Vector2(1f, 1f);

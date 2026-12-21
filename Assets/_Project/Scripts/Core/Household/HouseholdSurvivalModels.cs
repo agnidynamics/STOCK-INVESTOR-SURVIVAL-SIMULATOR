@@ -42,6 +42,58 @@ namespace StockSim.Core.Household
         ShoppingMallAndTreat = 2
     }
 
+    public enum DaughterInterruptionChoice
+    {
+        BuyToy = 0,
+        Hug = 1,
+        Play = 2
+    }
+
+    public sealed class DaughterInterruptionEvent
+    {
+        public int DaughterMood { get; }
+        public int DayNumber { get; }
+        public double InGameSeconds { get; }
+        public string RequestMessage { get; }
+
+        public DaughterInterruptionEvent(int daughterMood, int dayNumber, double inGameSeconds, string requestMessage)
+        {
+            DaughterMood = daughterMood;
+            DayNumber = dayNumber;
+            InGameSeconds = inGameSeconds;
+            RequestMessage = requestMessage ?? "Daddy, can we play? Or can you buy me a toy?";
+        }
+    }
+
+    public sealed class DaughterInterruptionResolutionResult
+    {
+        public bool Success { get; }
+        public string Message { get; }
+        public DaughterInterruptionChoice Choice { get; }
+        public double CostUsd { get; }
+        public int MinutesElapsed { get; }
+        public int MoodDelta { get; }
+        public double CalmHoursApplied { get; }
+
+        public DaughterInterruptionResolutionResult(
+            bool success,
+            string message,
+            DaughterInterruptionChoice choice,
+            double costUsd = 0.0d,
+            int minutesElapsed = 0,
+            int moodDelta = 0,
+            double calmHoursApplied = 0.0d)
+        {
+            Success = success;
+            Message = message ?? string.Empty;
+            Choice = choice;
+            CostUsd = MathUtil.Round2(Math.Max(0.0d, costUsd));
+            MinutesElapsed = Math.Max(0, minutesElapsed);
+            MoodDelta = moodDelta;
+            CalmHoursApplied = Math.Max(0.0d, calmHoursApplied);
+        }
+    }
+
     public sealed class WeekendOutingDefinition
     {
         public WeekendOutingTier Tier { get; }
@@ -330,6 +382,28 @@ namespace StockSim.Core.Household
         public bool EveningFamilyTimeBooked { get; set; }
         public bool EveningFamilyTimeCompletedToday { get; set; }
 
+        public int DaughterCalmUntilDay { get; set; }
+        public double DaughterCalmUntilSeconds { get; set; }
+        public double DaughterNextInterruptAtSeconds { get; set; } = -1.0d;
+        public bool DaughterInterruptionPending { get; set; }
+
+        public bool IsDaughterCalmed(int currentDay, double currentInGameSeconds)
+        {
+            if (DaughterCalmUntilDay <= 0) return false;
+            if (currentDay < DaughterCalmUntilDay) return true;
+            if (currentDay == DaughterCalmUntilDay && currentInGameSeconds < DaughterCalmUntilSeconds - 1e-7d) return true;
+            return false;
+        }
+
+        public void SetDaughterCalm(int currentDay, double currentInGameSeconds, double calmHours)
+        {
+            double totalSec = currentInGameSeconds + Math.Max(0.0d, calmHours) * 3600.0d;
+            int dayOffset = (int)Math.Floor(totalSec / 86400.0d);
+            double remSec = totalSec - dayOffset * 86400.0d;
+            DaughterCalmUntilDay = Math.Max(1, currentDay) + dayOffset;
+            DaughterCalmUntilSeconds = remSec;
+        }
+
         public RunOutcomeState RunOutcome { get; set; } = RunOutcomeState.Active;
         public DefeatReason DefeatReason { get; set; } = DefeatReason.None;
         public bool DemoMilestoneReached { get; set; }
@@ -431,6 +505,8 @@ namespace StockSim.Core.Household
             EveningQualityTimeSlotUsed = false;
             EveningFamilyTimeBooked = false;
             EveningFamilyTimeCompletedToday = false;
+            DaughterNextInterruptAtSeconds = -1.0d;
+            DaughterInterruptionPending = false;
         }
     }
 }

@@ -32,11 +32,13 @@ namespace StockSim.Runtime.Household
         [SerializeField] private ShopModalView shopModal;
         [SerializeField] private MorningStatementModalView morningStatementModal;
         [SerializeField] private FamilyDialogueModalView familyDialogueModal;
+        [SerializeField] private DaughterInterruptionModalView daughterInterruptionModal;
         [SerializeField] private OutcomeModalView outcomeModal;
 
         [Header("Outings & Cutscenes")]
         [SerializeField] private OutingPhotoCatalog outingPhotoCatalog;
         [SerializeField] private FamilyTimeCutsceneController familyCutsceneController;
+        [SerializeField] private Transform npcDaughterTransform;
 
         [Header("Screen Transition")]
         [SerializeField] private CanvasGroup sleepFadeOverlay;
@@ -46,6 +48,10 @@ namespace StockSim.Runtime.Household
         private bool _suppressNextRolloverStatement;
         private RunSummarySnapshot _pendingOutcomeAfterStatement;
         private SleepRolloverSummary _pendingRolloverAfterOuting;
+        private DaughterInterruptionEvent _pendingDaughterInterrupt;
+        private Vector3 _savedDaughterPos;
+        private Quaternion _savedDaughterRot;
+        private bool _movedDaughterForInterrupt;
         private bool _isSubscribed;
 
         public SleepModalView SleepModal => sleepModal;
@@ -54,6 +60,7 @@ namespace StockSim.Runtime.Household
         public ShopModalView ShopModal => shopModal;
         public MorningStatementModalView MorningStatementModal => morningStatementModal;
         public FamilyDialogueModalView FamilyDialogueModal => familyDialogueModal;
+        public DaughterInterruptionModalView DaughterInterruptionModal => daughterInterruptionModal;
         public OutcomeModalView OutcomeModal => outcomeModal;
 
         public bool IsAnyModalOpen =>
@@ -63,6 +70,7 @@ namespace StockSim.Runtime.Household
             (shopModal != null && shopModal.IsOpen) ||
             (morningStatementModal != null && morningStatementModal.IsOpen) ||
             (familyDialogueModal != null && familyDialogueModal.IsOpen) ||
+            (daughterInterruptionModal != null && daughterInterruptionModal.IsOpen) ||
             (outcomeModal != null && outcomeModal.IsOpen);
 
         private void Awake()
@@ -83,6 +91,11 @@ namespace StockSim.Runtime.Household
             if (interactionCoordinator == null) interactionCoordinator = FindAnyObjectByType<PlayerInteractionCoordinator>();
             if (upgradePanelView == null) upgradePanelView = FindAnyObjectByType<UpgradePanelView>(FindObjectsInactive.Include);
             if (familyCutsceneController == null) familyCutsceneController = FindAnyObjectByType<FamilyTimeCutsceneController>(FindObjectsInactive.Include);
+            if (npcDaughterTransform == null)
+            {
+                GameObject daughterGo = GameObject.Find("NPC_Daughter");
+                if (daughterGo != null) npcDaughterTransform = daughterGo.transform;
+            }
 
             InitializeModals();
             Subscribe();
@@ -164,6 +177,7 @@ namespace StockSim.Runtime.Household
             shopModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
             morningStatementModal?.Initialize(sessionController, HandleMorningStatementContinue);
             familyDialogueModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
+            daughterInterruptionModal?.Initialize(sessionController, HandleDaughterInterruptChoiceSelected);
             outcomeModal?.Initialize(HandleContinuePlayingAfterDemo, HandleStartNewRun, HandleQuitRequested);
         }
 
@@ -182,6 +196,7 @@ namespace StockSim.Runtime.Household
             {
                 sessionController.OnSleepRolloverCompleted += HandleSleepRolloverCompleted;
                 sessionController.OnRunOutcomeChanged += HandleRunOutcomeChanged;
+                sessionController.OnDaughterInterruptionTriggered += HandleDaughterInterruptionTriggered;
             }
 
             if (interactionCoordinator != null)
@@ -207,6 +222,7 @@ namespace StockSim.Runtime.Household
             {
                 sessionController.OnSleepRolloverCompleted -= HandleSleepRolloverCompleted;
                 sessionController.OnRunOutcomeChanged -= HandleRunOutcomeChanged;
+                sessionController.OnDaughterInterruptionTriggered -= HandleDaughterInterruptionTriggered;
             }
 
             if (interactionCoordinator != null)
@@ -291,6 +307,7 @@ namespace StockSim.Runtime.Household
             shopModal?.Close();
             morningStatementModal?.Close();
             familyDialogueModal?.Close();
+            daughterInterruptionModal?.Close();
             outcomeModal?.Close();
         }
 
@@ -545,10 +562,111 @@ namespace StockSim.Runtime.Household
                 _pendingOutcomeAfterStatement = null;
                 OpenOutcomeModal(snap);
             }
+            else if (_pendingDaughterInterrupt != null)
+            {
+                DaughterInterruptionEvent evt = _pendingDaughterInterrupt;
+                _pendingDaughterInterrupt = null;
+                PresentDaughterInterruption(evt);
+            }
             else
             {
                 CloseAllModalsAndRestoreExplore();
             }
+        }
+
+        private void HandleDaughterInterruptionTriggered(DaughterInterruptionEvent evt)
+        {
+            if (evt == null) return;
+
+            bool blockedByOverlay = _isSleepingTransition ||
+                (familyCutsceneController != null && familyCutsceneController.IsPlaying) ||
+                (outcomeModal != null && outcomeModal.IsOpen) ||
+                (morningStatementModal != null && morningStatementModal.IsOpen) ||
+                (weekendOutingModal != null && weekendOutingModal.IsOpen);
+
+            if (blockedByOverlay)
+            {
+                _pendingDaughterInterrupt = evt;
+                return;
+            }
+
+            PresentDaughterInterruption(evt);
+        }
+
+        private void PresentDaughterInterruption(DaughterInterruptionEvent evt)
+        {
+            if (evt == null || daughterInterruptionModal == null) return;
+
+            if (interactionCoordinator != null && interactionCoordinator.IsInTradingMode)
+            {
+                interactionCoordinator.ForceExitTradingMode("DaughterInterruption", keepCursorUnlocked: true);
+            }
+
+            MoveDaughterNearPlayerForInterruption();
+            PrepareForModal(dismissible: false);
+            daughterInterruptionModal.Open(evt);
+        }
+
+        private void HandleDaughterInterruptChoiceSelected(DaughterInterruptionChoice choice)
+        {
+            if (sessionController == null || !sessionController.IsInitialized) return;
+
+            DaughterInterruptionResolutionResult result = sessionController.ResolveDaughterInterruption(choice);
+            if (!result.Success)
+            {
+                daughterInterruptionModal?.Refresh();
+                if (daughterInterruptionModal != null && daughterInterruptionModal.FeedbackText != null)
+                {
+                    daughterInterruptionModal.FeedbackText.text = result.Message;
+                }
+                return;
+            }
+
+            RestoreDaughterAfterInterruption();
+            _pendingDaughterInterrupt = null;
+            daughterInterruptionModal?.Close();
+            CloseAllModalsAndRestoreExplore();
+        }
+
+        private void MoveDaughterNearPlayerForInterruption()
+        {
+            if (npcDaughterTransform == null) return;
+            if (!_movedDaughterForInterrupt)
+            {
+                _savedDaughterPos = npcDaughterTransform.position;
+                _savedDaughterRot = npcDaughterTransform.rotation;
+                _movedDaughterForInterrupt = true;
+            }
+
+            Transform reference = Camera.main != null
+                ? Camera.main.transform
+                : (interactionCoordinator != null ? interactionCoordinator.transform : null);
+            if (reference == null) return;
+
+            Vector3 flatForward = reference.forward;
+            flatForward.y = 0f;
+            if (flatForward.sqrMagnitude < 0.001f) flatForward = Vector3.forward;
+            flatForward.Normalize();
+
+            Vector3 targetPos = reference.position + flatForward * 1.8f;
+            targetPos.y = _savedDaughterPos.y;
+            npcDaughterTransform.position = targetPos;
+
+            Vector3 lookTarget = reference.position;
+            lookTarget.y = targetPos.y;
+            Vector3 toPlayer = lookTarget - targetPos;
+            if (toPlayer.sqrMagnitude > 0.001f)
+            {
+                npcDaughterTransform.rotation = Quaternion.LookRotation(toPlayer.normalized, Vector3.up);
+            }
+        }
+
+        private void RestoreDaughterAfterInterruption()
+        {
+            if (npcDaughterTransform == null || !_movedDaughterForInterrupt) return;
+            npcDaughterTransform.position = _savedDaughterPos;
+            npcDaughterTransform.rotation = _savedDaughterRot;
+            _movedDaughterForInterrupt = false;
         }
 
         private void HandleRunOutcomeChanged(RunSummarySnapshot summary)
@@ -593,6 +711,8 @@ namespace StockSim.Runtime.Household
 
         private void HandleStartNewRun()
         {
+            RestoreDaughterAfterInterruption();
+            _pendingDaughterInterrupt = null;
             _pendingOutcomeAfterStatement = null;
             CloseAllModalViews();
             sessionController?.InitializeSession(forceNewRun: true);

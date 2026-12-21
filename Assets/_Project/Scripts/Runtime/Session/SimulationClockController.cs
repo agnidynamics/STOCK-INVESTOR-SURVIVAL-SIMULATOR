@@ -204,6 +204,15 @@ namespace StockSim.Runtime.Session
             return result;
         }
 
+        public DaughterInterruptionResolutionResult ResolveDaughterInterruption(DaughterInterruptionChoice choice)
+        {
+            if (_session == null) return new DaughterInterruptionResolutionResult(false, "Session not initialized.", choice);
+            DaughterInterruptionResolutionResult result = _session.ResolveDaughterInterruption(choice);
+            SyncBroadcastCacheAndNotify();
+            if (result.Success) RestartClockLoop();
+            return result;
+        }
+
         public void NotifyExternalClockRestored()
         {
             if (_session == null) return;

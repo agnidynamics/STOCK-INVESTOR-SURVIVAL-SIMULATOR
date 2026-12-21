@@ -239,6 +239,8 @@ namespace SISS.UI.HUD
 
             if (subtitleCanvasGroup != null)
             {
+                subtitleCanvasGroup.blocksRaycasts = false;
+                subtitleCanvasGroup.interactable = false;
                 subtitleCanvasGroup.gameObject.SetActive(true);
                 subtitleCanvasGroup.alpha = 1f;
             }

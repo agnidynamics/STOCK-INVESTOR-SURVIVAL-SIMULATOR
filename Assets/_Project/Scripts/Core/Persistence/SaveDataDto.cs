@@ -23,6 +23,9 @@ namespace StockSim.Core.Persistence
         public bool EveningQualityTimeSlotUsed { get; set; }
         public bool EveningFamilyTimeBooked { get; set; }
         public bool EveningFamilyTimeCompletedToday { get; set; }
+        public int DaughterCalmUntilDay { get; set; }
+        public double DaughterCalmUntilSeconds { get; set; }
+        public double DaughterNextInterruptAtSeconds { get; set; } = -1.0d;
         public Dictionary<int, List<int>> UsedOutingPhotoIndices { get; set; } = new Dictionary<int, List<int>>();
         public WifeTipSaveDto WifeTips { get; set; } = new WifeTipSaveDto();
         public int RunOutcomeState { get; set; }

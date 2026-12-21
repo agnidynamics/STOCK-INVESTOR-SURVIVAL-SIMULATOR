@@ -162,6 +162,19 @@ namespace StockSim.Core.Market
         public int EveningFamilyTimeMinBoost { get; set; } = 1;
         public int EveningFamilyTimeMaxBoost { get; set; } = 2;
 
+        // Sprint 3B-3: Daughter <55% Interruption (SDD v1.3 §§6.2, 7.2, 8.3)
+        public int DaughterInterruptMoodThreshold { get; set; } = 55;
+        public int DaughterInterruptRepeatMinutes { get; set; } = 45;
+        public double DaughterToyCostUsd { get; set; } = 25.00d;
+        public int DaughterToyMoodBoost { get; set; } = 10;
+        public double DaughterToyCalmHours { get; set; } = 24.0d;
+        public int DaughterHugTimeMinutes { get; set; } = 5;
+        public int DaughterHugMoodBoost { get; set; } = 0;
+        public double DaughterHugCalmHours { get; set; } = 2.0d;
+        public int DaughterPlayInterruptTimeMinutes { get; set; } = 60;
+        public int DaughterPlayInterruptMoodBoost { get; set; } = 5;
+        public double DaughterPlayInterruptCalmHours { get; set; } = 18.0d;
+
         public RiskTierBalance GetTierBalance(RiskTier tier)
         {
             switch (tier)

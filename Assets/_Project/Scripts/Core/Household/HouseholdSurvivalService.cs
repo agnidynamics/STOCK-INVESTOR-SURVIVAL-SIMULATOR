@@ -32,6 +32,8 @@ namespace StockSim.Core.Household
         public event Action<FamilyMember, int> OnFamilyTimeCompleted;
         public event Action<int> OnEveningFamilyTimeCompleted;
         public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
+        public event Action<DaughterInterruptionEvent> OnDaughterInterruptionTriggered;
+        public event Action<DaughterInterruptionResolutionResult> OnDaughterInterruptionResolved;
 
         public static IReadOnlyList<WeekendOutingDefinition> GetAllOutingDefinitions()
         {
@@ -584,6 +586,120 @@ namespace StockSim.Core.Household
                 photoIdx);
 
             OnWeekendOutingCompleted?.Invoke(result);
+            return result;
+        }
+
+        public DaughterInterruptionEvent TryEvaluateDaughterInterruption(int currentDay, double currentInGameSeconds, bool isWeekday)
+        {
+            if (_survivalState.RunOutcome == RunOutcomeState.VictoryLoanPaidOff
+                || _survivalState.RunOutcome == RunOutcomeState.Defeat)
+            {
+                return null;
+            }
+            if (_survivalState.DaughterInterruptionPending)
+            {
+                return null;
+            }
+            if (_familyMood.Daughter >= _settings.DaughterInterruptMoodThreshold)
+            {
+                return null;
+            }
+            if (_survivalState.IsDaughterCalmed(currentDay, currentInGameSeconds))
+            {
+                return null;
+            }
+            if (currentInGameSeconds < GameClock.DayStartSeconds - 1e-7d
+                || currentInGameSeconds >= GameClock.DayEndSeconds - 300.0d)
+            {
+                return null;
+            }
+            if (_survivalState.DaughterNextInterruptAtSeconds >= 0.0d
+                && currentInGameSeconds < _survivalState.DaughterNextInterruptAtSeconds - 1e-7d)
+            {
+                return null;
+            }
+
+            _survivalState.DaughterInterruptionPending = true;
+            _survivalState.DaughterNextInterruptAtSeconds = currentInGameSeconds
+                + Math.Max(5, _settings.DaughterInterruptRepeatMinutes) * 60.0d;
+
+            var evt = new DaughterInterruptionEvent(
+                _familyMood.Daughter,
+                currentDay,
+                currentInGameSeconds,
+                "Daddy, can we play? Or can you buy me a toy?");
+            OnDaughterInterruptionTriggered?.Invoke(evt);
+            return evt;
+        }
+
+        public DaughterInterruptionResolutionResult CanResolveDaughterInterruption(DaughterInterruptionChoice choice)
+        {
+            if (choice == DaughterInterruptionChoice.BuyToy)
+            {
+                double cost = MathUtil.Round2(_settings.DaughterToyCostUsd);
+                if (_financials.AvailableCash + 1e-9d < cost)
+                {
+                    return new DaughterInterruptionResolutionResult(false, "Not enough cash", choice, cost);
+                }
+            }
+            return new DaughterInterruptionResolutionResult(true, "Available", choice);
+        }
+
+        public DaughterInterruptionResolutionResult ApplyDaughterInterruptionChoice(
+            DaughterInterruptionChoice choice,
+            int currentDay,
+            double currentInGameSeconds)
+        {
+            DaughterInterruptionResolutionResult guard = CanResolveDaughterInterruption(choice);
+            if (!guard.Success)
+            {
+                return guard;
+            }
+
+            double cost = 0.0d;
+            int minutes = 0;
+            int moodDelta = 0;
+            double calmHours = 2.0d;
+            string message;
+
+            switch (choice)
+            {
+                case DaughterInterruptionChoice.BuyToy:
+                    cost = MathUtil.Round2(_settings.DaughterToyCostUsd);
+                    minutes = 0;
+                    moodDelta = Math.Max(0, _settings.DaughterToyMoodBoost);
+                    calmHours = Math.Max(2.0d, _settings.DaughterToyCalmHours);
+                    _financials.AvailableCash -= cost;
+                    _familyMood.ApplyDelta(FamilyMember.Daughter, moodDelta);
+                    message = $"Bought Daughter a toy (-${cost:N2}, +{moodDelta} mood, calm {calmHours:0}h).";
+                    break;
+
+                case DaughterInterruptionChoice.Hug:
+                    cost = 0.0d;
+                    minutes = Math.Max(1, _settings.DaughterHugTimeMinutes);
+                    moodDelta = _settings.DaughterHugMoodBoost;
+                    calmHours = Math.Max(0.5d, _settings.DaughterHugCalmHours);
+                    if (moodDelta != 0) _familyMood.ApplyDelta(FamilyMember.Daughter, moodDelta);
+                    message = $"Hugged Daughter ({minutes} min, calm {calmHours:0}h).";
+                    break;
+
+                case DaughterInterruptionChoice.Play:
+                default:
+                    cost = 0.0d;
+                    minutes = Math.Max(15, _settings.DaughterPlayInterruptTimeMinutes);
+                    moodDelta = Math.Max(0, _settings.DaughterPlayInterruptMoodBoost);
+                    calmHours = Math.Max(2.0d, _settings.DaughterPlayInterruptCalmHours);
+                    _familyMood.ApplyDelta(FamilyMember.Daughter, moodDelta);
+                    message = $"Played with Daughter ({minutes} min, +{moodDelta} mood, calm {calmHours:0}h).";
+                    break;
+            }
+
+            _survivalState.SetDaughterCalm(currentDay, currentInGameSeconds, calmHours);
+            _survivalState.DaughterInterruptionPending = false;
+            _survivalState.DaughterNextInterruptAtSeconds = -1.0d;
+
+            var result = new DaughterInterruptionResolutionResult(true, message, choice, cost, minutes, moodDelta, calmHours);
+            OnDaughterInterruptionResolved?.Invoke(result);
             return result;
         }
 

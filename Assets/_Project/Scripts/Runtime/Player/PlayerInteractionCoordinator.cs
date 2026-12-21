@@ -303,6 +303,48 @@ namespace StockSim.Runtime.Player
             OnTradingModeChanged?.Invoke(false);
         }
 
+        /// <summary>
+        /// Safely exits Trading Mode (e.g. Daughter &lt;55% interruption per SDD v1.3 §§6.2, 7.2).
+        /// Cancels any unconfirmed TradeModal with zero cash/holding mutation, clears input focus,
+        /// disables the virtual cursor, and returns camera control without trapping cursor lock state.
+        /// </summary>
+        public void ForceExitTradingMode(string reason, bool keepCursorUnlocked = true)
+        {
+            if (!_inTradingMode)
+            {
+                if (_activeInteractable != null)
+                {
+                    _activeInteractable = null;
+                    OnOptionsHidden?.Invoke();
+                }
+                if (keepCursorUnlocked && fpsController != null)
+                {
+                    fpsController.SetExploreActive(false, overrideCursorLocked: false);
+                }
+                return;
+            }
+
+            monitorController?.ForceExitTradingMode(reason);
+
+            _inTradingMode = false;
+            _activeInteractable = null;
+            OnHintHidden?.Invoke();
+            OnOptionsHidden?.Invoke();
+
+            if (tradingModeOverlay != null)
+            {
+                tradingModeOverlay.SetActive(false);
+            }
+
+            if (fpsController != null)
+            {
+                fpsController.ReturnCameraToHead(0.28f);
+                fpsController.SetExploreActive(false, overrideCursorLocked: !keepCursorUnlocked);
+            }
+
+            OnTradingModeChanged?.Invoke(false);
+        }
+
         public void NotifyModalOpened(Action onEscapeClose = null)
         {
             _inModalPanel = true;

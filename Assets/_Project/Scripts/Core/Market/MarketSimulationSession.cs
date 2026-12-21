@@ -37,6 +37,8 @@ namespace StockSim.Core.Market
         public event Action<ActiveSpikeAndFadeTip> OnWifeTipTriggered;
         public event Action<int> OnEveningFamilyTimeCompleted;
         public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
+        public event Action<DaughterInterruptionEvent> OnDaughterInterruptionTriggered;
+        public event Action<DaughterInterruptionResolutionResult> OnDaughterInterruptionResolved;
         public event Action<DividendPayoutSummary> OnDividendsPaid;
         public event Action OnMarketOpened;
         public event Action OnMarketClosed;
@@ -224,6 +226,49 @@ namespace StockSim.Core.Market
             return result;
         }
 
+        public DaughterInterruptionEvent TriggerDaughterInterruptionCheckNow()
+        {
+            DaughterInterruptionEvent evt = Survival.TryEvaluateDaughterInterruption(
+                Clock.DayNumber,
+                Clock.InGameSeconds,
+                Clock.IsWeekday);
+            if (evt != null)
+            {
+                OnDaughterInterruptionTriggered?.Invoke(evt);
+            }
+            return evt;
+        }
+
+        public DaughterInterruptionResolutionResult ResolveDaughterInterruption(DaughterInterruptionChoice choice)
+        {
+            DaughterInterruptionResolutionResult guard = Survival.CanResolveDaughterInterruption(choice);
+            if (!guard.Success) return guard;
+
+            int minutesToAdvance = choice == DaughterInterruptionChoice.Hug
+                ? Math.Max(1, _settings.DaughterHugTimeMinutes)
+                : (choice == DaughterInterruptionChoice.Play ? Math.Max(15, _settings.DaughterPlayInterruptTimeMinutes) : 0);
+
+            if (minutesToAdvance > 0)
+            {
+                double deltaSec = minutesToAdvance * 60.0d;
+                double maxAdvance = Math.Max(0.0d, GameClock.DayEndSeconds - Clock.InGameSeconds);
+                if (maxAdvance > 0.0d)
+                {
+                    Clock.AdvanceInGameSeconds(Math.Min(deltaSec, maxAdvance), GetNextPendingEventTriggerSeconds(), allowAutoRollover: false);
+                }
+            }
+
+            DaughterInterruptionResolutionResult result = Survival.ApplyDaughterInterruptionChoice(
+                choice,
+                Clock.DayNumber,
+                Clock.InGameSeconds);
+            if (result.Success)
+            {
+                OnDaughterInterruptionResolved?.Invoke(result);
+            }
+            return result;
+        }
+
         public HouseholdActionResult PassTimeWithFamily(FamilyMember target, int minutes = 60)
         {
             HouseholdActionResult canDo = Survival.CanSpendFamilyTime(target);
@@ -350,6 +395,9 @@ namespace StockSim.Core.Market
                 EveningQualityTimeSlotUsed = SurvivalState.EveningQualityTimeSlotUsed,
                 EveningFamilyTimeBooked = SurvivalState.EveningFamilyTimeBooked,
                 EveningFamilyTimeCompletedToday = SurvivalState.EveningFamilyTimeCompletedToday,
+                DaughterCalmUntilDay = SurvivalState.DaughterCalmUntilDay,
+                DaughterCalmUntilSeconds = SurvivalState.DaughterCalmUntilSeconds,
+                DaughterNextInterruptAtSeconds = SurvivalState.DaughterNextInterruptAtSeconds,
                 UsedOutingPhotoIndices = CloneUsedOutingPhotos(SurvivalState.UsedOutingPhotoIndices),
                 WifeTips = ToWifeTipSaveDto(WifeTips.CreateSnapshot()),
                 RunOutcomeState = (int)SurvivalState.RunOutcome,
@@ -491,6 +539,10 @@ namespace StockSim.Core.Market
             SurvivalState.EveningQualityTimeSlotUsed = dto.EveningQualityTimeSlotUsed;
             SurvivalState.EveningFamilyTimeBooked = dto.EveningFamilyTimeBooked;
             SurvivalState.EveningFamilyTimeCompletedToday = dto.EveningFamilyTimeCompletedToday;
+            SurvivalState.DaughterCalmUntilDay = dto.DaughterCalmUntilDay;
+            SurvivalState.DaughterCalmUntilSeconds = dto.DaughterCalmUntilSeconds;
+            SurvivalState.DaughterNextInterruptAtSeconds = dto.DaughterNextInterruptAtSeconds;
+            SurvivalState.DaughterInterruptionPending = false;
             SurvivalState.ReplaceUsedOutingPhotoIndices(dto.UsedOutingPhotoIndices);
 
             if (dto.WifeTips != null)
@@ -695,27 +747,37 @@ namespace StockSim.Core.Market
 
         private void HandleTimeProgressed(double inGameSeconds)
         {
-            if (!Clock.IsWeekday) return;
-
-            NewsEntryData breaking = NewsScheduler.TryTriggerScheduledBreakingNews(inGameSeconds);
-            if (breaking != null)
+            if (Clock.IsWeekday)
             {
-                NewsApplicationResult result = PricingEngine.ApplyBreakingNews(breaking);
-                OnBreakingNewsPublished?.Invoke(result);
+                NewsEntryData breaking = NewsScheduler.TryTriggerScheduledBreakingNews(inGameSeconds);
+                if (breaking != null)
+                {
+                    NewsApplicationResult result = PricingEngine.ApplyBreakingNews(breaking);
+                    OnBreakingNewsPublished?.Invoke(result);
+                }
+
+                ActiveSpikeAndFadeTip tip = WifeTips.TryTriggerScheduledTip(inGameSeconds, PricingEngine);
+                if (tip != null)
+                {
+                    OnWifeTipTriggered?.Invoke(tip);
+                }
+
+                if (SurvivalState.EveningFamilyTimeBooked
+                    && !SurvivalState.EveningFamilyTimeCompletedToday
+                    && inGameSeconds >= _settings.EveningFamilyTimeStartSeconds - 1e-7d)
+                {
+                    int boost = Survival.ExecuteBookedEveningFamilyTime();
+                    OnEveningFamilyTimeCompleted?.Invoke(boost);
+                }
             }
 
-            ActiveSpikeAndFadeTip tip = WifeTips.TryTriggerScheduledTip(inGameSeconds, PricingEngine);
-            if (tip != null)
+            DaughterInterruptionEvent interrupt = Survival.TryEvaluateDaughterInterruption(
+                Clock.DayNumber,
+                inGameSeconds,
+                Clock.IsWeekday);
+            if (interrupt != null)
             {
-                OnWifeTipTriggered?.Invoke(tip);
-            }
-
-            if (SurvivalState.EveningFamilyTimeBooked
-                && !SurvivalState.EveningFamilyTimeCompletedToday
-                && inGameSeconds >= _settings.EveningFamilyTimeStartSeconds - 1e-7d)
-            {
-                int boost = Survival.ExecuteBookedEveningFamilyTime();
-                OnEveningFamilyTimeCompleted?.Invoke(boost);
+                OnDaughterInterruptionTriggered?.Invoke(interrupt);
             }
         }
 

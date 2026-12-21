@@ -157,6 +157,14 @@ namespace StockSim.Core.Clock
                 return;
             }
 
+            // Keep NextPricingTickSeconds synchronized if decoupled 1-minute stepping pushed InGameSeconds ahead.
+            if (MarketOpenedToday && !MarketClosedToday && NextPricingTickSeconds < InGameSeconds - Epsilon)
+            {
+                double step = Math.Max(1.0d, _settings.InGameSecondsPerTick);
+                double stepsBehind = Math.Floor((InGameSeconds - NextPricingTickSeconds) / step) + 1.0d;
+                NextPricingTickSeconds += stepsBehind * step;
+            }
+
             double remaining = inGameSeconds;
 
             int safety = 0;
@@ -167,9 +175,15 @@ namespace StockSim.Core.Clock
 
                 if (distance <= remaining + Epsilon)
                 {
-                    if (distance < 0.0d) distance = 0.0d;
-                    InGameSeconds = milestone;
-                    remaining -= distance;
+                    if (distance < 0.0d)
+                    {
+                        distance = 0.0d;
+                    }
+                    else
+                    {
+                        InGameSeconds = milestone;
+                        remaining -= distance;
+                    }
 
                     ProcessMilestonesAtCurrentTime(pendingBreakingTriggerSeconds, allowAutoRollover, emitPricingTicks);
 
@@ -220,7 +234,7 @@ namespace StockSim.Core.Clock
 
             if (MarketOpenedToday && !MarketClosedToday)
             {
-                if (includePricingTicks && NextPricingTickSeconds < MarketCloseSeconds - Epsilon && NextPricingTickSeconds < next)
+                if (includePricingTicks && NextPricingTickSeconds >= InGameSeconds - Epsilon && NextPricingTickSeconds < MarketCloseSeconds - Epsilon && NextPricingTickSeconds < next)
                 {
                     next = NextPricingTickSeconds;
                 }

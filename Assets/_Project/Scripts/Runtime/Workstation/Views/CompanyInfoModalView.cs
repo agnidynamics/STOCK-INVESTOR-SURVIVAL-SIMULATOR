@@ -169,7 +169,7 @@ namespace StockSim.Runtime.Workstation.Views
             if (livePriceText != null) livePriceText.text = InvestorProTheme.FormatCurrency(state.CurrentPrice);
             if (dayChangeText != null)
             {
-                dayChangeText.text = $"{InvestorProTheme.FormatSignedCurrency(state.TodayChangeUsd)} ({InvestorProTheme.FormatSignedPercent(state.TodayChangePercent)})";
+                dayChangeText.text = $"Today: {InvestorProTheme.FormatSignedCurrency(state.TodayChangeUsd)} ({InvestorProTheme.FormatSignedPercent(state.TodayChangePercent)})";
                 dayChangeText.color = InvestorProTheme.GetDeltaColor(state.TodayChangeUsd);
             }
 
