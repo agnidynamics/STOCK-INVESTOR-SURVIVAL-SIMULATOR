@@ -84,3 +84,25 @@ MonoBehaviour:
   catalystBaseMajorDeal: 0.025
   catalystBaseEarnings: 0.03
   catalystBaseLawsuitOrRecall: 0.035
+  onboardingTipMaxDay: 3
+  onboardingTipMinPrice: 30
+  onboardingTipMaxPrice: 50
+  tipTargetGainUsd: 3.1
+  tipClimbMinMinutes: 60
+  tipClimbMaxMinutes: 90
+  tipPeakHoldMinutes: 15
+  tipFadeMinutes: 75
+  wifeTipMinMood: 80
+  wifeHighMoodTipChance: 0.35
+  wifeTipCooldownTradingDays: 2
+  spendTimeWithWifeMinutes: 120
+  spendTimeWithWifeMoodBoost: 12
+  spendTimeWithWifeFatherBoost: 4
+  playWithDaughterDayMinutes: 60
+  playWithDaughterEveningMinutes: 120
+  playWithDaughterMoodBoost: 5
+  playWithDaughterFatherBoost: 3
+  eveningFamilyTimeCutoffSeconds: 59400
+  eveningFamilyTimeStartSeconds: 61200
+  eveningFamilyTimeMinBoost: 1
+  eveningFamilyTimeMaxBoost: 2

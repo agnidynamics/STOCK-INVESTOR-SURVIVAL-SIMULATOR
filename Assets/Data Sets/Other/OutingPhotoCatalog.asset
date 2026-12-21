@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 305ba3c642e3e81418b363e5dd56074f, type: 3}
+  m_Name: OutingPhotoCatalog
+  m_EditorClassIdentifier: StockSim.Data::StockSim.Data.OutingPhotoCatalog
+  parkAndIceCreamPhotos:
+  - photoSprite: {fileID: 21300000, guid: 7472ffa29b8b53542becd0f1cba3204f, type: 3}
+    caption: Afternoon Walk by the Pond
+    subtitle: Sunny breeze, ice cream cones, and ducks splashing near the bridge.
+  - photoSprite: {fileID: 21300000, guid: 09cb3d5da2addd746bbe475b2d0036d4, type: 3}
+    caption: Playground Laughter
+    subtitle: Your daughter cheered from the swings while you shared vanilla scoops.
+  - photoSprite: {fileID: 21300000, guid: b52187f7999e6e944b39014c5a9b30e1, type: 3}
+    caption: Golden Hour Bench
+    subtitle: Watched the sunset fade over the oak trees together before heading home.
+  movieAndDinnerPhotos:
+  - photoSprite: {fileID: 21300000, guid: 6bd0703c700642b4bb6ca595715928d1, type: 3}
+    caption: Evening Matinee & Popcorn
+    subtitle: Cozy theater seats and a heartwarming family adventure on the big screen.
+  - photoSprite: {fileID: 21300000, guid: 49e95dc2074de014c8700e1bab448ab2, type: 3}
+    caption: Corner Diner Booth
+    subtitle: Warm pasta, milkshakes, and everyone talking about their favorite scene.
+  - photoSprite: {fileID: 21300000, guid: 281d164b940b5f24ca4bf542f2abd38b, type: 3}
+    caption: City Lights Stroll
+    subtitle: Walked past glowing storefront windows after a relaxing dinner.
+  shoppingMallPhotos:
+  - photoSprite: {fileID: 21300000, guid: e2e03121f8016794cb9361c3a8a86c54, type: 3}
+    caption: Weekend Atrium Trip
+    subtitle: Bright skylights, boutique displays, and bags of cozy essentials.
+  - photoSprite: {fileID: 21300000, guid: 0cc6de945cf35c64e8aa07842f6a517e, type: 3}
+    caption: Bakery & Treats Stop
+    subtitle: Picked up warm pastries and hot cocoa after finishing the shopping list.
+  - photoSprite: {fileID: 21300000, guid: 6e3b4bbcd7614224396178892509e99a, type: 3}
+    caption: Toy Aisle Surprise
+    subtitle: Your daughter picked out a colorful storybook while your wife smiled nearby.

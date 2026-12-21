@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StockSim.Core.Clock;
 using StockSim.Core.Market;
 using StockSim.Core.Portfolio;
 
@@ -29,6 +30,53 @@ namespace StockSim.Core.Household
         public event Action<RunSummarySnapshot> OnRunOutcomeChanged;
         public event Action<ShopItemDefinition> OnShopItemPurchased;
         public event Action<FamilyMember, int> OnFamilyTimeCompleted;
+        public event Action<int> OnEveningFamilyTimeCompleted;
+        public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
+
+        public static IReadOnlyList<WeekendOutingDefinition> GetAllOutingDefinitions()
+        {
+            return new[]
+            {
+                GetOutingDefinition(WeekendOutingTier.ParkAndIceCream),
+                GetOutingDefinition(WeekendOutingTier.MovieAndDinner),
+                GetOutingDefinition(WeekendOutingTier.ShoppingMallAndTreat)
+            };
+        }
+
+        public static WeekendOutingDefinition GetOutingDefinition(WeekendOutingTier tier)
+        {
+            switch (tier)
+            {
+                case WeekendOutingTier.MovieAndDinner:
+                    return new WeekendOutingDefinition(
+                        WeekendOutingTier.MovieAndDinner,
+                        "Movie & Dinner",
+                        "Family matinee movie followed by a warm sit-down dinner together.",
+                        110.00d,
+                        fatherBoost: 12,
+                        wifeBoost: 16,
+                        daughterBoost: 15);
+                case WeekendOutingTier.ShoppingMallAndTreat:
+                    return new WeekendOutingDefinition(
+                        WeekendOutingTier.ShoppingMallAndTreat,
+                        "Shopping Mall & Treat",
+                        "A joyful weekend shopping trip with new outfits and favorite treats.",
+                        220.00d,
+                        fatherBoost: 16,
+                        wifeBoost: 22,
+                        daughterBoost: 22);
+                case WeekendOutingTier.ParkAndIceCream:
+                default:
+                    return new WeekendOutingDefinition(
+                        WeekendOutingTier.ParkAndIceCream,
+                        "Park & Ice Cream",
+                        "A sunny afternoon walk at the park with cones for the whole family.",
+                        40.00d,
+                        fatherBoost: 8,
+                        wifeBoost: 10,
+                        daughterBoost: 12);
+            }
+        }
 
         public HouseholdSurvivalService(
             MarketBalanceSettings settings,
@@ -184,11 +232,14 @@ namespace StockSim.Core.Household
             int newDayNumber,
             bool wasAutoSleep,
             DividendPayoutSummary dividends,
-            double portfolioMarketValue)
+            double portfolioMarketValue,
+            bool skipMoodDecay = false)
         {
             _survivalState.ResetDailyCounters();
 
-            int effectiveDecay = Math.Max(0, _settings.DailyMoodDecay - GetTotalComfortDecayReduction());
+            int effectiveDecay = skipMoodDecay
+                ? 0
+                : Math.Max(0, _settings.DailyMoodDecay - GetTotalComfortDecayReduction());
             if (effectiveDecay > 0)
             {
                 _familyMood.ApplyBoost(-effectiveDecay);
@@ -373,6 +424,167 @@ namespace StockSim.Core.Household
 
             OnFamilyTimeCompleted?.Invoke(target, boost);
             return new HouseholdActionResult(true, $"Spent quality time with {target} (+{boost} mood).");
+        }
+
+        public HouseholdActionResult CanSpendTimeWithWife(double currentInGameSeconds)
+        {
+            bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
+            if (isAfter4PM && _survivalState.EveningQualityTimeSlotUsed)
+            {
+                return new HouseholdActionResult(false, "Too tired for another long session tonight - try tomorrow");
+            }
+            if (_survivalState.WifeUsesToday >= _settings.MaxFamilyTimePerMemberPerDay)
+            {
+                return new HouseholdActionResult(false, "Already spent quality time with Wife today - try tomorrow");
+            }
+            return new HouseholdActionResult(true, "Available.");
+        }
+
+        public HouseholdActionResult RecordSpendTimeWithWife(double currentInGameSeconds)
+        {
+            HouseholdActionResult check = CanSpendTimeWithWife(currentInGameSeconds);
+            if (!check.Success) return check;
+
+            bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
+            _survivalState.IncrementFamilyTimeUse(FamilyMember.Wife);
+            if (isAfter4PM)
+            {
+                _survivalState.EveningQualityTimeSlotUsed = true;
+            }
+
+            int wifeBoost = Math.Max(0, _settings.SpendTimeWithWifeMoodBoost);
+            int fatherBoost = Math.Max(0, _settings.SpendTimeWithWifeFatherBoost);
+            _familyMood.ApplyDelta(FamilyMember.Wife, wifeBoost);
+            _familyMood.ApplyDelta(FamilyMember.Father, fatherBoost);
+            OnFamilyTimeCompleted?.Invoke(FamilyMember.Wife, wifeBoost);
+            return new HouseholdActionResult(true, $"Spent 2 hrs with Wife (+{wifeBoost} Wife, +{fatherBoost} Father).");
+        }
+
+        public int GetPlayWithDaughterDurationMinutes(double currentInGameSeconds)
+        {
+            return currentInGameSeconds < GameClock.MarketCloseSeconds - 1e-7d
+                ? Math.Max(15, _settings.PlayWithDaughterDayMinutes)
+                : Math.Max(15, _settings.PlayWithDaughterEveningMinutes);
+        }
+
+        public HouseholdActionResult CanPlayWithDaughter(double currentInGameSeconds)
+        {
+            bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
+            if (isAfter4PM && _survivalState.EveningQualityTimeSlotUsed)
+            {
+                return new HouseholdActionResult(false, "Too tired for another long session tonight - try tomorrow");
+            }
+            if (_survivalState.DaughterUsesToday >= _settings.MaxFamilyTimePerMemberPerDay)
+            {
+                return new HouseholdActionResult(false, "Already played with Daughter today - try tomorrow");
+            }
+            return new HouseholdActionResult(true, "Available.");
+        }
+
+        public HouseholdActionResult RecordPlayWithDaughter(double currentInGameSeconds)
+        {
+            HouseholdActionResult check = CanPlayWithDaughter(currentInGameSeconds);
+            if (!check.Success) return check;
+
+            bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
+            _survivalState.IncrementFamilyTimeUse(FamilyMember.Daughter);
+            if (isAfter4PM)
+            {
+                _survivalState.EveningQualityTimeSlotUsed = true;
+            }
+
+            int daughterBoost = Math.Max(0, _settings.PlayWithDaughterMoodBoost);
+            int fatherBoost = Math.Max(0, _settings.PlayWithDaughterFatherBoost);
+            _familyMood.ApplyDelta(FamilyMember.Daughter, daughterBoost);
+            _familyMood.ApplyDelta(FamilyMember.Father, fatherBoost);
+            OnFamilyTimeCompleted?.Invoke(FamilyMember.Daughter, daughterBoost);
+            return new HouseholdActionResult(true, $"Played with Daughter (+{daughterBoost} Daughter, +{fatherBoost} Father).");
+        }
+
+        public HouseholdActionResult CanBookEveningFamilyTime(bool isWeekday, double currentInGameSeconds)
+        {
+            if (!isWeekday)
+            {
+                return new HouseholdActionResult(false, "Evening Family Time is for weekdays. Try a Weekend Outing today!");
+            }
+            if (_survivalState.EveningFamilyTimeCompletedToday)
+            {
+                return new HouseholdActionResult(false, "Evening Family Time already completed today.");
+            }
+            if (_survivalState.EveningFamilyTimeBooked)
+            {
+                return new HouseholdActionResult(false, "Evening Family Time (5:00 PM - 11:00 PM) is already booked.");
+            }
+            if (currentInGameSeconds >= _settings.EveningFamilyTimeCutoffSeconds - 1e-7d)
+            {
+                return new HouseholdActionResult(false, "Cutoff passed (4:30 PM). Must be booked before 4:30 PM.");
+            }
+            return new HouseholdActionResult(true, "Available until 4:30 PM.");
+        }
+
+        public HouseholdActionResult BookEveningFamilyTime(bool isWeekday, double currentInGameSeconds)
+        {
+            HouseholdActionResult check = CanBookEveningFamilyTime(isWeekday, currentInGameSeconds);
+            if (!check.Success) return check;
+
+            _survivalState.EveningFamilyTimeBooked = true;
+            return new HouseholdActionResult(true, "Booked Evening Family Time (5:00 PM - 11:00 PM).");
+        }
+
+        public int ExecuteBookedEveningFamilyTime()
+        {
+            if (!_survivalState.EveningFamilyTimeBooked && _survivalState.EveningFamilyTimeCompletedToday)
+            {
+                return 0;
+            }
+
+            _survivalState.EveningFamilyTimeBooked = false;
+            _survivalState.EveningFamilyTimeCompletedToday = true;
+
+            int minBoost = Math.Max(1, _settings.EveningFamilyTimeMinBoost);
+            int maxBoost = Math.Max(minBoost, _settings.EveningFamilyTimeMaxBoost);
+            int boost = _rng.NextInt(minBoost, maxBoost + 1);
+            _familyMood.ApplyBoost(boost);
+            OnEveningFamilyTimeCompleted?.Invoke(boost);
+            return boost;
+        }
+
+        public WeekendOutingResult CanTakeWeekendOuting(WeekendOutingTier tier, bool isWeekend)
+        {
+            WeekendOutingDefinition def = GetOutingDefinition(tier);
+            if (!isWeekend)
+            {
+                return new WeekendOutingResult(false, "Weekend Outings are only available on Saturday and Sunday.", tier, def.CostUsd);
+            }
+            if (_financials.AvailableCash + 1e-9d < def.CostUsd)
+            {
+                return new WeekendOutingResult(false, $"Insufficient cash for {def.DisplayName} (${def.CostUsd:N0}).", tier, def.CostUsd);
+            }
+            return new WeekendOutingResult(true, "Available.", tier, def.CostUsd, def.FatherBoost, def.WifeBoost, def.DaughterBoost);
+        }
+
+        public WeekendOutingResult ExecuteWeekendOuting(WeekendOutingTier tier, bool isWeekend, int photoPoolCount = 3)
+        {
+            WeekendOutingResult check = CanTakeWeekendOuting(tier, isWeekend);
+            if (!check.Success) return check;
+
+            WeekendOutingDefinition def = GetOutingDefinition(tier);
+            _financials.AvailableCash -= def.CostUsd;
+            _familyMood.ApplyDeltaAll(def.FatherBoost, def.WifeBoost, def.DaughterBoost);
+            int photoIdx = _survivalState.PickNextOutingPhotoIndex(tier, Math.Max(1, photoPoolCount), _rng);
+
+            var result = new WeekendOutingResult(
+                true,
+                $"Enjoyed {def.DisplayName}! (+{def.FatherBoost} Father, +{def.WifeBoost} Wife, +{def.DaughterBoost} Daughter)",
+                tier,
+                def.CostUsd,
+                def.FatherBoost,
+                def.WifeBoost,
+                def.DaughterBoost,
+                photoIdx);
+
+            OnWeekendOutingCompleted?.Invoke(result);
+            return result;
         }
 
         public HouseholdActionResult PurchaseShopItem(string itemId)

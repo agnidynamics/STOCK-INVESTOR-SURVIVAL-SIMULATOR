@@ -122,6 +122,35 @@ namespace StockSim.Runtime.Player
             _cameraBlendRoutine = StartCoroutine(ReturnCameraRoutine(duration));
         }
 
+        public void SetCameraCutscenePose(Vector3 worldPos, Quaternion worldRot)
+        {
+            if (playerCamera == null) return;
+            if (_cameraBlendRoutine != null)
+            {
+                StopCoroutine(_cameraBlendRoutine);
+                _cameraBlendRoutine = null;
+            }
+            _cameraDetached = true;
+            playerCamera.transform.SetParent(null, true);
+            playerCamera.transform.SetPositionAndRotation(worldPos, worldRot);
+        }
+
+        public void EndCameraCutsceneImmediate()
+        {
+            if (_cameraBlendRoutine != null)
+            {
+                StopCoroutine(_cameraBlendRoutine);
+                _cameraBlendRoutine = null;
+            }
+            if (playerCamera != null && cameraHeadPivot != null)
+            {
+                playerCamera.transform.SetParent(cameraHeadPivot, false);
+                playerCamera.transform.localPosition = Vector3.zero;
+                playerCamera.transform.localRotation = Quaternion.identity;
+            }
+            _cameraDetached = false;
+        }
+
         private IEnumerator BlendCameraRoutine(Vector3 targetPos, Quaternion targetRot, float duration)
         {
             Transform camTransform = playerCamera.transform;

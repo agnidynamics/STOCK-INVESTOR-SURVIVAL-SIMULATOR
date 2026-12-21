@@ -20,6 +20,11 @@ namespace StockSim.Core.Persistence
         public FamilyMoodDto FamilyMood { get; set; } = new FamilyMoodDto();
         public List<string> PurchasedItemIds { get; set; } = new List<string>();
         public DailyFamilyTimeUsesDto DailyFamilyTimeUses { get; set; } = new DailyFamilyTimeUsesDto();
+        public bool EveningQualityTimeSlotUsed { get; set; }
+        public bool EveningFamilyTimeBooked { get; set; }
+        public bool EveningFamilyTimeCompletedToday { get; set; }
+        public Dictionary<int, List<int>> UsedOutingPhotoIndices { get; set; } = new Dictionary<int, List<int>>();
+        public WifeTipSaveDto WifeTips { get; set; } = new WifeTipSaveDto();
         public int RunOutcomeState { get; set; }
         public int DefeatReason { get; set; }
         public bool DemoMilestoneReached { get; set; }
@@ -45,6 +50,31 @@ namespace StockSim.Core.Persistence
         public int Father { get; set; }
         public int Wife { get; set; }
         public int Daughter { get; set; }
+    }
+
+    public sealed class ActiveSpikeAndFadeTipSaveDto
+    {
+        public string CompanyId { get; set; } = string.Empty;
+        public string CompanyName { get; set; } = string.Empty;
+        public string Ticker { get; set; } = string.Empty;
+        public double TriggerSeconds { get; set; } = -1.0d;
+        public bool HasTriggered { get; set; }
+        public double EntryPrice { get; set; }
+        public double TargetGainUsd { get; set; } = 3.10d;
+        public double ClimbDurationSeconds { get; set; } = 4500.0d;
+        public double PeakHoldSeconds { get; set; } = 900.0d;
+        public double FadeDurationSeconds { get; set; } = 4500.0d;
+        public string SpokenMessage { get; set; } = string.Empty;
+    }
+
+    public sealed class WifeTipSaveDto
+    {
+        public bool OnboardingTipTriggered { get; set; }
+        public int OnboardingScheduledTradingDay { get; set; } = 1;
+        public int TradingDaysElapsed { get; set; }
+        public int CooldownTradingDaysRemaining { get; set; }
+        public string TipRngState { get; set; } = "0";
+        public ActiveSpikeAndFadeTipSaveDto ActiveTip { get; set; }
     }
 
     public sealed class ClockSaveDto

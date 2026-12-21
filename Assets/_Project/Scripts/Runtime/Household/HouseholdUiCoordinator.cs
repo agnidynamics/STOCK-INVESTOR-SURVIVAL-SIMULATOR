@@ -1,6 +1,7 @@
 using System.Collections;
 using SISS.UI.HUD;
 using StockSim.Core.Household;
+using StockSim.Data;
 using StockSim.Runtime.Household.Modals;
 using StockSim.Runtime.Player;
 using StockSim.Runtime.Session;
@@ -26,11 +27,16 @@ namespace StockSim.Runtime.Household
 
         [Header("Modal Views")]
         [SerializeField] private SleepModalView sleepModal;
-        [SerializeField] private HomeModalView homeModal;
+        [SerializeField] private FamilyAndBillsModalView familyAndBillsModal;
+        [SerializeField] private WeekendOutingModalView weekendOutingModal;
         [SerializeField] private ShopModalView shopModal;
         [SerializeField] private MorningStatementModalView morningStatementModal;
         [SerializeField] private FamilyDialogueModalView familyDialogueModal;
         [SerializeField] private OutcomeModalView outcomeModal;
+
+        [Header("Outings & Cutscenes")]
+        [SerializeField] private OutingPhotoCatalog outingPhotoCatalog;
+        [SerializeField] private FamilyTimeCutsceneController familyCutsceneController;
 
         [Header("Screen Transition")]
         [SerializeField] private CanvasGroup sleepFadeOverlay;
@@ -39,10 +45,12 @@ namespace StockSim.Runtime.Household
         private bool _isSleepingTransition;
         private bool _suppressNextRolloverStatement;
         private RunSummarySnapshot _pendingOutcomeAfterStatement;
+        private SleepRolloverSummary _pendingRolloverAfterOuting;
         private bool _isSubscribed;
 
         public SleepModalView SleepModal => sleepModal;
-        public HomeModalView HomeModal => homeModal;
+        public FamilyAndBillsModalView FamilyAndBillsModal => familyAndBillsModal;
+        public WeekendOutingModalView WeekendOutingModal => weekendOutingModal;
         public ShopModalView ShopModal => shopModal;
         public MorningStatementModalView MorningStatementModal => morningStatementModal;
         public FamilyDialogueModalView FamilyDialogueModal => familyDialogueModal;
@@ -50,7 +58,8 @@ namespace StockSim.Runtime.Household
 
         public bool IsAnyModalOpen =>
             (sleepModal != null && sleepModal.IsOpen) ||
-            (homeModal != null && homeModal.IsOpen) ||
+            (familyAndBillsModal != null && familyAndBillsModal.IsOpen) ||
+            (weekendOutingModal != null && weekendOutingModal.IsOpen) ||
             (shopModal != null && shopModal.IsOpen) ||
             (morningStatementModal != null && morningStatementModal.IsOpen) ||
             (familyDialogueModal != null && familyDialogueModal.IsOpen) ||
@@ -73,6 +82,7 @@ namespace StockSim.Runtime.Household
             if (sessionController == null) sessionController = FindAnyObjectByType<MarketSessionController>();
             if (interactionCoordinator == null) interactionCoordinator = FindAnyObjectByType<PlayerInteractionCoordinator>();
             if (upgradePanelView == null) upgradePanelView = FindAnyObjectByType<UpgradePanelView>(FindObjectsInactive.Include);
+            if (familyCutsceneController == null) familyCutsceneController = FindAnyObjectByType<FamilyTimeCutsceneController>(FindObjectsInactive.Include);
 
             InitializeModals();
             Subscribe();
@@ -90,33 +100,34 @@ namespace StockSim.Runtime.Household
                 return;
             }
 
-            if (!CanUseAfterHoursShortcuts() || Keyboard.current == null)
+            if (!CanUseExploreShortcuts() || Keyboard.current == null)
             {
                 return;
             }
 
+            // Family [H] is available all day on weekdays & weekends in FPS Explore mode.
             if (Keyboard.current.hKey.wasPressedThisFrame)
             {
                 hudController?.SetActiveNavTab(HudNavTab.Home);
-                OpenHomeModal();
+                OpenFamilyAndBillsModal();
             }
-            else if (Keyboard.current.bKey.wasPressedThisFrame)
+            else if (sessionController.AreAfterHoursActionsAvailable && Keyboard.current.bKey.wasPressedThisFrame)
             {
                 hudController?.SetActiveNavTab(HudNavTab.Shop);
                 OpenShopModal();
             }
-            else if (Keyboard.current.lKey.wasPressedThisFrame)
+            else if (sessionController.AreAfterHoursActionsAvailable && Keyboard.current.lKey.wasPressedThisFrame)
             {
                 hudController?.SetActiveNavTab(HudNavTab.Sleep);
                 OpenSleepModal();
             }
         }
 
-        private bool CanUseAfterHoursShortcuts()
+        private bool CanUseExploreShortcuts()
         {
             if (_isSleepingTransition) return false;
+            if (familyCutsceneController != null && familyCutsceneController.IsPlaying) return false;
             if (sessionController == null || !sessionController.IsInitialized) return false;
-            if (!sessionController.AreAfterHoursActionsAvailable) return false;
             if (interactionCoordinator == null ||
                 interactionCoordinator.IsInTradingMode ||
                 interactionCoordinator.IsInModalPanel ||
@@ -142,7 +153,14 @@ namespace StockSim.Runtime.Household
         private void InitializeModals()
         {
             sleepModal?.Initialize(sessionController, HandleConfirmSleepClicked, CloseAllModalsAndRestoreExplore);
-            homeModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
+            familyAndBillsModal?.Initialize(
+                sessionController,
+                CloseAllModalsAndRestoreExplore,
+                HandleSpendTimeWithWifeClicked,
+                HandlePlayWithDaughterClicked,
+                HandleBookEveningFamilyTimeClicked,
+                HandleTakeWeekendOutingClicked);
+            weekendOutingModal?.Initialize(HandleWeekendOutingContinue);
             shopModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
             morningStatementModal?.Initialize(sessionController, HandleMorningStatementContinue);
             familyDialogueModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
@@ -199,11 +217,13 @@ namespace StockSim.Runtime.Household
             _isSubscribed = false;
         }
 
-        public void OpenHomeModal()
+        public void OpenHomeModal() => OpenFamilyAndBillsModal();
+
+        public void OpenFamilyAndBillsModal(FamilyAndBillsTab tab = FamilyAndBillsTab.Family)
         {
-            if (!CanOpenAfterHoursHudModal()) return;
+            if (!CanOpenHudModal()) return;
             PrepareForModal(dismissible: true);
-            homeModal?.Open();
+            familyAndBillsModal?.Open(tab);
         }
 
         public void OpenShopModal()
@@ -245,6 +265,7 @@ namespace StockSim.Runtime.Household
         private bool CanOpenHudModal()
         {
             if (_isSleepingTransition) return false;
+            if (familyCutsceneController != null && familyCutsceneController.IsPlaying) return false;
             if (sessionController == null || !sessionController.IsInitialized) return false;
             if (interactionCoordinator != null && interactionCoordinator.IsInTradingMode) return false;
             if (outcomeModal != null && outcomeModal.IsOpen) return false;
@@ -265,11 +286,150 @@ namespace StockSim.Runtime.Household
         private void CloseAllModalViews()
         {
             sleepModal?.Close();
-            homeModal?.Close();
+            familyAndBillsModal?.Close();
+            weekendOutingModal?.Close();
             shopModal?.Close();
             morningStatementModal?.Close();
             familyDialogueModal?.Close();
             outcomeModal?.Close();
+        }
+
+        private void HandleSpendTimeWithWifeClicked()
+        {
+            if (_isSleepingTransition || sessionController == null || !sessionController.IsInitialized) return;
+            HouseholdActionResult check = sessionController.Session.Survival.CanSpendTimeWithWife(sessionController.Session.Clock.InGameSeconds);
+            if (!check.Success)
+            {
+                familyAndBillsModal?.SetFamilyFeedback(check.Message, isError: true);
+                return;
+            }
+
+            familyAndBillsModal?.Close();
+            if (familyCutsceneController != null)
+            {
+                _isSleepingTransition = true;
+                familyCutsceneController.PlaySpendTimeWithWifeCutscene(
+                    sleepFadeOverlay,
+                    fadeDurationSeconds,
+                    executeMidFadeAction: () =>
+                    {
+                        sessionController.SpendTimeWithWife();
+                        hudSync?.SyncAll();
+                    },
+                    onComplete: () =>
+                    {
+                        _isSleepingTransition = false;
+                        CloseAllModalsAndRestoreExplore();
+                    });
+            }
+            else
+            {
+                sessionController.SpendTimeWithWife();
+                hudSync?.SyncAll();
+                CloseAllModalsAndRestoreExplore();
+            }
+        }
+
+        private void HandlePlayWithDaughterClicked()
+        {
+            if (_isSleepingTransition || sessionController == null || !sessionController.IsInitialized) return;
+            HouseholdActionResult check = sessionController.Session.Survival.CanPlayWithDaughter(sessionController.Session.Clock.InGameSeconds);
+            if (!check.Success)
+            {
+                familyAndBillsModal?.SetFamilyFeedback(check.Message, isError: true);
+                return;
+            }
+
+            StartCoroutine(PlayWithDaughterRoutine());
+        }
+
+        private IEnumerator PlayWithDaughterRoutine()
+        {
+            _isSleepingTransition = true;
+            familyAndBillsModal?.Close();
+
+            if (sleepFadeOverlay != null)
+            {
+                sleepFadeOverlay.gameObject.SetActive(true);
+                sleepFadeOverlay.blocksRaycasts = true;
+                yield return FadeOverlay(0f, 1f, fadeDurationSeconds);
+            }
+
+            sessionController.PlayWithDaughter();
+            hudSync?.SyncAll();
+            yield return new WaitForSecondsRealtime(0.08f);
+
+            if (sleepFadeOverlay != null)
+            {
+                yield return FadeOverlay(1f, 0f, fadeDurationSeconds);
+                sleepFadeOverlay.blocksRaycasts = false;
+                sleepFadeOverlay.gameObject.SetActive(false);
+            }
+
+            _isSleepingTransition = false;
+            CloseAllModalsAndRestoreExplore();
+        }
+
+        private void HandleBookEveningFamilyTimeClicked()
+        {
+            if (_isSleepingTransition || sessionController == null || !sessionController.IsInitialized) return;
+            _suppressNextRolloverStatement = true;
+            HouseholdActionResult result = sessionController.BookEveningFamilyTime(out bool rolledOver);
+            _suppressNextRolloverStatement = false;
+            hudSync?.SyncAll();
+
+            if (!result.Success)
+            {
+                familyAndBillsModal?.SetFamilyFeedback(result.Message, isError: true);
+                return;
+            }
+
+            if (rolledOver)
+            {
+                familyAndBillsModal?.Close();
+                PresentRolloverModals(sessionController.Session.LastSleepSummary);
+            }
+            else
+            {
+                familyAndBillsModal?.SetFamilyFeedback(result.Message, isError: false);
+            }
+        }
+
+        private void HandleTakeWeekendOutingClicked(WeekendOutingTier tier)
+        {
+            if (_isSleepingTransition || sessionController == null || !sessionController.IsInitialized) return;
+            int poolCount = outingPhotoCatalog != null ? outingPhotoCatalog.GetPhotoCount(tier) : 3;
+
+            _suppressNextRolloverStatement = true;
+            WeekendOutingResult result = sessionController.TakeWeekendOuting(tier, poolCount, rolloverImmediately: true);
+            _suppressNextRolloverStatement = false;
+
+            if (!result.Success)
+            {
+                familyAndBillsModal?.SetFamilyFeedback(result.Message, isError: true);
+                return;
+            }
+
+            hudSync?.SyncAll();
+            _pendingRolloverAfterOuting = result.RolloverSummary;
+            familyAndBillsModal?.Close();
+            PrepareForModal(dismissible: false);
+            weekendOutingModal?.Open(result, outingPhotoCatalog);
+        }
+
+        private void HandleWeekendOutingContinue()
+        {
+            weekendOutingModal?.Close();
+            SleepRolloverSummary summary = _pendingRolloverAfterOuting;
+            _pendingRolloverAfterOuting = null;
+            if (summary != null)
+            {
+                PresentRolloverModals(summary);
+            }
+            else
+            {
+                CloseAllModalsAndRestoreExplore();
+            }
         }
 
         private void HandleTradingModeChanged(bool inTradingMode)

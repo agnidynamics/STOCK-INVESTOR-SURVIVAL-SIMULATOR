@@ -137,6 +137,31 @@ namespace StockSim.Core.Market
         public double CatalystBaseEarnings { get; set; } = 0.03d;
         public double CatalystBaseLawsuitOrRecall { get; set; } = 0.035d;
 
+        // Sprint 3B-2: Family Evening Rules & Wife SpikeAndFade Tips (SDD v1.3 §§4.4, 8.1-8.2)
+        public int OnboardingTipMaxDay { get; set; } = 3;
+        public double OnboardingTipMinPrice { get; set; } = 30.0d;
+        public double OnboardingTipMaxPrice { get; set; } = 50.0d;
+        public double TipTargetGainUsd { get; set; } = 3.10d;
+        public int TipClimbMinMinutes { get; set; } = 60;
+        public int TipClimbMaxMinutes { get; set; } = 90;
+        public int TipPeakHoldMinutes { get; set; } = 15;
+        public int TipFadeMinutes { get; set; } = 75;
+        public int WifeTipMinMood { get; set; } = 80;
+        public double WifeHighMoodTipChance { get; set; } = 0.35d;
+        public int WifeTipCooldownTradingDays { get; set; } = 2;
+
+        public int SpendTimeWithWifeMinutes { get; set; } = 120;
+        public int SpendTimeWithWifeMoodBoost { get; set; } = 12;
+        public int SpendTimeWithWifeFatherBoost { get; set; } = 4;
+        public int PlayWithDaughterDayMinutes { get; set; } = 60;
+        public int PlayWithDaughterEveningMinutes { get; set; } = 120;
+        public int PlayWithDaughterMoodBoost { get; set; } = 5;
+        public int PlayWithDaughterFatherBoost { get; set; } = 3;
+        public double EveningFamilyTimeCutoffSeconds { get; set; } = 59400.0d; // 4:30 PM
+        public double EveningFamilyTimeStartSeconds { get; set; } = 61200.0d;  // 5:00 PM
+        public int EveningFamilyTimeMinBoost { get; set; } = 1;
+        public int EveningFamilyTimeMaxBoost { get; set; } = 2;
+
         public RiskTierBalance GetTierBalance(RiskTier tier)
         {
             switch (tier)

@@ -40,6 +40,11 @@ namespace StockSim.Core.Persistence
                     ["wife"] = familyTimeUses.Wife,
                     ["daughter"] = familyTimeUses.Daughter
                 },
+                ["eveningQualityTimeSlotUsed"] = dto.EveningQualityTimeSlotUsed,
+                ["eveningFamilyTimeBooked"] = dto.EveningFamilyTimeBooked,
+                ["eveningFamilyTimeCompletedToday"] = dto.EveningFamilyTimeCompletedToday,
+                ["usedOutingPhotoIndices"] = SerializeUsedOutingPhotos(dto.UsedOutingPhotoIndices),
+                ["wifeTips"] = SerializeWifeTips(dto.WifeTips),
                 ["runOutcomeState"] = dto.RunOutcomeState,
                 ["defeatReason"] = dto.DefeatReason,
                 ["demoMilestoneReached"] = dto.DemoMilestoneReached,
@@ -103,6 +108,11 @@ namespace StockSim.Core.Persistence
                 MissedEmiCount = GetInt(root, "missedEmiCount", 0),
                 MissedBillCount = GetInt(root, "missedBillCount", 0),
                 PurchasedItemIds = GetStringList(root, "purchasedItemIds"),
+                EveningQualityTimeSlotUsed = GetBool(root, "eveningQualityTimeSlotUsed", false),
+                EveningFamilyTimeBooked = GetBool(root, "eveningFamilyTimeBooked", false),
+                EveningFamilyTimeCompletedToday = GetBool(root, "eveningFamilyTimeCompletedToday", false),
+                UsedOutingPhotoIndices = DeserializeUsedOutingPhotos(root),
+                WifeTips = TryGetDict(root, "wifeTips", out var tipDict) ? DeserializeWifeTips(tipDict) : new WifeTipSaveDto(),
                 RunOutcomeState = GetInt(root, "runOutcomeState", 0),
                 DefeatReason = GetInt(root, "defeatReason", 0),
                 DemoMilestoneReached = GetBool(root, "demoMilestoneReached", false),
@@ -396,6 +406,107 @@ namespace StockSim.Core.Persistence
                 IsPositiveCatalyst = GetBool(d, "isPositiveCatalyst", true),
                 IsExtremeCatalyst = GetBool(d, "isExtremeCatalyst", false)
             };
+        }
+
+        private static Dictionary<string, object> SerializeUsedOutingPhotos(Dictionary<int, List<int>> source)
+        {
+            var dict = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (source == null) return dict;
+            foreach (var kv in source)
+            {
+                var list = new List<object>();
+                if (kv.Value != null)
+                {
+                    for (int i = 0; i < kv.Value.Count; i++) list.Add(kv.Value[i]);
+                }
+                dict[kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = list;
+            }
+            return dict;
+        }
+
+        private static Dictionary<int, List<int>> DeserializeUsedOutingPhotos(Dictionary<string, object> root)
+        {
+            var result = new Dictionary<int, List<int>>();
+            if (!TryGetDict(root, "usedOutingPhotoIndices", out var dict)) return result;
+            foreach (var kv in dict)
+            {
+                if (!int.TryParse(kv.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int key)) continue;
+                var list = new List<int>();
+                if (kv.Value is List<object> rawList)
+                {
+                    for (int i = 0; i < rawList.Count; i++)
+                    {
+                        if (rawList[i] is double d) list.Add((int)Math.Round(d));
+                    }
+                }
+                result[key] = list;
+            }
+            return result;
+        }
+
+        private static Dictionary<string, object> SerializeWifeTips(WifeTipSaveDto tips)
+        {
+            var t = tips ?? new WifeTipSaveDto();
+            Dictionary<string, object> activeObj = null;
+            if (t.ActiveTip != null)
+            {
+                activeObj = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["companyId"] = t.ActiveTip.CompanyId ?? string.Empty,
+                    ["companyName"] = t.ActiveTip.CompanyName ?? string.Empty,
+                    ["ticker"] = t.ActiveTip.Ticker ?? string.Empty,
+                    ["triggerSeconds"] = t.ActiveTip.TriggerSeconds,
+                    ["hasTriggered"] = t.ActiveTip.HasTriggered,
+                    ["entryPrice"] = t.ActiveTip.EntryPrice,
+                    ["targetGainUsd"] = t.ActiveTip.TargetGainUsd,
+                    ["climbDurationSeconds"] = t.ActiveTip.ClimbDurationSeconds,
+                    ["peakHoldSeconds"] = t.ActiveTip.PeakHoldSeconds,
+                    ["fadeDurationSeconds"] = t.ActiveTip.FadeDurationSeconds,
+                    ["spokenMessage"] = t.ActiveTip.SpokenMessage ?? string.Empty
+                };
+            }
+
+            return new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["onboardingTipTriggered"] = t.OnboardingTipTriggered,
+                ["onboardingScheduledTradingDay"] = t.OnboardingScheduledTradingDay,
+                ["tradingDaysElapsed"] = t.TradingDaysElapsed,
+                ["cooldownTradingDaysRemaining"] = t.CooldownTradingDaysRemaining,
+                ["tipRngState"] = t.TipRngState ?? "0",
+                ["activeTip"] = activeObj
+            };
+        }
+
+        private static WifeTipSaveDto DeserializeWifeTips(Dictionary<string, object> d)
+        {
+            var dto = new WifeTipSaveDto
+            {
+                OnboardingTipTriggered = GetBool(d, "onboardingTipTriggered", false),
+                OnboardingScheduledTradingDay = GetInt(d, "onboardingScheduledTradingDay", 1),
+                TradingDaysElapsed = GetInt(d, "tradingDaysElapsed", 0),
+                CooldownTradingDaysRemaining = GetInt(d, "cooldownTradingDaysRemaining", 0),
+                TipRngState = GetString(d, "tipRngState", "0")
+            };
+
+            if (TryGetDict(d, "activeTip", out var a))
+            {
+                dto.ActiveTip = new ActiveSpikeAndFadeTipSaveDto
+                {
+                    CompanyId = GetString(a, "companyId", string.Empty),
+                    CompanyName = GetString(a, "companyName", string.Empty),
+                    Ticker = GetString(a, "ticker", string.Empty),
+                    TriggerSeconds = GetDouble(a, "triggerSeconds", -1.0d),
+                    HasTriggered = GetBool(a, "hasTriggered", false),
+                    EntryPrice = GetDouble(a, "entryPrice", 0.0d),
+                    TargetGainUsd = GetDouble(a, "targetGainUsd", 3.10d),
+                    ClimbDurationSeconds = GetDouble(a, "climbDurationSeconds", 4500.0d),
+                    PeakHoldSeconds = GetDouble(a, "peakHoldSeconds", 900.0d),
+                    FadeDurationSeconds = GetDouble(a, "fadeDurationSeconds", 4500.0d),
+                    SpokenMessage = GetString(a, "spokenMessage", string.Empty)
+                };
+            }
+
+            return dto;
         }
 
         private static List<object> ToObjectList(List<string> source)

@@ -167,6 +167,43 @@ namespace StockSim.Runtime.Session
             return result;
         }
 
+        public HouseholdActionResult SpendTimeWithWife()
+        {
+            if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
+            HouseholdActionResult result = _session.SpendTimeWithWife();
+            SyncBroadcastCacheAndNotify();
+            if (result.Success) RestartClockLoop();
+            return result;
+        }
+
+        public HouseholdActionResult PlayWithDaughter()
+        {
+            if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
+            HouseholdActionResult result = _session.PlayWithDaughter();
+            SyncBroadcastCacheAndNotify();
+            if (result.Success) RestartClockLoop();
+            return result;
+        }
+
+        public HouseholdActionResult BookEveningFamilyTime(out bool rolledOverImmediately)
+        {
+            rolledOverImmediately = false;
+            if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
+            HouseholdActionResult result = _session.BookEveningFamilyTime(out rolledOverImmediately);
+            SyncBroadcastCacheAndNotify();
+            if (result.Success) RestartClockLoop();
+            return result;
+        }
+
+        public WeekendOutingResult TakeWeekendOuting(WeekendOutingTier tier, int photoPoolCount = 3, bool rolloverImmediately = true)
+        {
+            if (_session == null) return new WeekendOutingResult(false, "Session not initialized.", tier);
+            WeekendOutingResult result = _session.TakeWeekendOuting(tier, photoPoolCount, rolloverImmediately);
+            SyncBroadcastCacheAndNotify();
+            if (result.Success) RestartClockLoop();
+            return result;
+        }
+
         public void NotifyExternalClockRestored()
         {
             if (_session == null) return;

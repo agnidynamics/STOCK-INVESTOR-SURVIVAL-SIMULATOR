@@ -35,6 +35,77 @@ namespace StockSim.Core.Household
         FamilyMoodCollapse = 3
     }
 
+    public enum WeekendOutingTier
+    {
+        ParkAndIceCream = 0,
+        MovieAndDinner = 1,
+        ShoppingMallAndTreat = 2
+    }
+
+    public sealed class WeekendOutingDefinition
+    {
+        public WeekendOutingTier Tier { get; }
+        public string DisplayName { get; }
+        public string Summary { get; }
+        public double CostUsd { get; }
+        public int FatherBoost { get; }
+        public int WifeBoost { get; }
+        public int DaughterBoost { get; }
+
+        public WeekendOutingDefinition(
+            WeekendOutingTier tier,
+            string displayName,
+            string summary,
+            double costUsd,
+            int fatherBoost,
+            int wifeBoost,
+            int daughterBoost)
+        {
+            Tier = tier;
+            DisplayName = displayName ?? string.Empty;
+            Summary = summary ?? string.Empty;
+            CostUsd = MathUtil.Round2(Math.Max(0.0d, costUsd));
+            FatherBoost = fatherBoost;
+            WifeBoost = wifeBoost;
+            DaughterBoost = daughterBoost;
+        }
+    }
+
+    public sealed class WeekendOutingResult
+    {
+        public bool Success { get; }
+        public string Message { get; }
+        public WeekendOutingTier Tier { get; }
+        public double CostUsd { get; }
+        public int FatherDelta { get; }
+        public int WifeDelta { get; }
+        public int DaughterDelta { get; }
+        public int SelectedPhotoIndex { get; }
+        public SleepRolloverSummary RolloverSummary { get; set; }
+
+        public WeekendOutingResult(
+            bool success,
+            string message,
+            WeekendOutingTier tier,
+            double costUsd = 0.0d,
+            int fatherDelta = 0,
+            int wifeDelta = 0,
+            int daughterDelta = 0,
+            int selectedPhotoIndex = 0,
+            SleepRolloverSummary rolloverSummary = null)
+        {
+            Success = success;
+            Message = message ?? string.Empty;
+            Tier = tier;
+            CostUsd = MathUtil.Round2(costUsd);
+            FatherDelta = fatherDelta;
+            WifeDelta = wifeDelta;
+            DaughterDelta = daughterDelta;
+            SelectedPhotoIndex = selectedPhotoIndex;
+            RolloverSummary = rolloverSummary;
+        }
+    }
+
     public sealed class ShopItemDefinition
     {
         public string ItemId { get; }
@@ -247,11 +318,17 @@ namespace StockSim.Core.Household
     public sealed class HouseholdSurvivalState
     {
         private readonly HashSet<string> _purchasedItemIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<int, List<int>> _usedOutingPhotoIndices = new Dictionary<int, List<int>>();
 
         public IReadOnlyCollection<string> PurchasedItemIds => _purchasedItemIds;
+        public Dictionary<int, List<int>> UsedOutingPhotoIndices => _usedOutingPhotoIndices;
         public int FatherUsesToday { get; set; }
         public int WifeUsesToday { get; set; }
         public int DaughterUsesToday { get; set; }
+
+        public bool EveningQualityTimeSlotUsed { get; set; }
+        public bool EveningFamilyTimeBooked { get; set; }
+        public bool EveningFamilyTimeCompletedToday { get; set; }
 
         public RunOutcomeState RunOutcome { get; set; } = RunOutcomeState.Active;
         public DefeatReason DefeatReason { get; set; } = DefeatReason.None;
@@ -308,11 +385,52 @@ namespace StockSim.Core.Household
             }
         }
 
+        public int PickNextOutingPhotoIndex(WeekendOutingTier tier, int poolSize, IRandomSource rng)
+        {
+            int safeSize = Math.Max(1, poolSize);
+            int key = (int)tier;
+            if (!_usedOutingPhotoIndices.TryGetValue(key, out List<int> used) || used == null)
+            {
+                used = new List<int>();
+                _usedOutingPhotoIndices[key] = used;
+            }
+
+            if (used.Count >= safeSize)
+            {
+                used.Clear();
+            }
+
+            var available = new List<int>(safeSize);
+            for (int i = 0; i < safeSize; i++)
+            {
+                if (!used.Contains(i)) available.Add(i);
+            }
+
+            int pick = available.Count == 1
+                ? available[0]
+                : (rng != null ? available[rng.NextInt(0, available.Count)] : available[0]);
+            used.Add(pick);
+            return pick;
+        }
+
+        public void ReplaceUsedOutingPhotoIndices(Dictionary<int, List<int>> source)
+        {
+            _usedOutingPhotoIndices.Clear();
+            if (source == null) return;
+            foreach (var kv in source)
+            {
+                _usedOutingPhotoIndices[kv.Key] = kv.Value != null ? new List<int>(kv.Value) : new List<int>();
+            }
+        }
+
         public void ResetDailyCounters()
         {
             FatherUsesToday = 0;
             WifeUsesToday = 0;
             DaughterUsesToday = 0;
+            EveningQualityTimeSlotUsed = false;
+            EveningFamilyTimeBooked = false;
+            EveningFamilyTimeCompletedToday = false;
         }
     }
 }

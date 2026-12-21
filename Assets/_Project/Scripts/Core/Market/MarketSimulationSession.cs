@@ -15,10 +15,12 @@ namespace StockSim.Core.Market
         private readonly IRandomSource _rng;
         private readonly SeededRandomSource _seededRng;
         private bool _hasStarted;
+        private bool _skipNextMorningMoodDecay;
         private DividendPayoutSummary _pendingMorningDividends;
 
         public GameClock Clock { get; }
         public NewsScheduler NewsScheduler { get; }
+        public WifeTipScheduler WifeTips { get; }
         public MarketPricingEngine PricingEngine { get; }
         public PortfolioService Portfolio { get; }
         public DividendService DividendService { get; }
@@ -32,6 +34,9 @@ namespace StockSim.Core.Market
 
         public event Action<NewsApplicationResult> OnMorningNewsPublished;
         public event Action<NewsApplicationResult> OnBreakingNewsPublished;
+        public event Action<ActiveSpikeAndFadeTip> OnWifeTipTriggered;
+        public event Action<int> OnEveningFamilyTimeCompleted;
+        public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
         public event Action<DividendPayoutSummary> OnDividendsPaid;
         public event Action OnMarketOpened;
         public event Action OnMarketClosed;
@@ -54,6 +59,8 @@ namespace StockSim.Core.Market
 
             Clock = new GameClock(_settings, startDate);
             NewsScheduler = new NewsScheduler(_settings, _rng, morningNews, breakingNews, catalystTemplates, companies);
+            ulong tipSeed = _seededRng != null ? _seededRng.State : 7UL;
+            WifeTips = new WifeTipScheduler(_settings, tipSeed);
             PricingEngine = new MarketPricingEngine(_settings, _rng);
             PricingEngine.Initialize(companies);
 
@@ -91,7 +98,7 @@ namespace StockSim.Core.Market
 
         public void AdvanceRealTime(double realDeltaSeconds)
         {
-            double? pendingTrigger = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            double? pendingTrigger = GetNextPendingEventTriggerSeconds();
             Clock.AdvanceRealTime(realDeltaSeconds, pendingTrigger);
         }
 
@@ -102,8 +109,27 @@ namespace StockSim.Core.Market
                 return;
             }
 
-            double? pendingTrigger = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            double? pendingTrigger = GetNextPendingEventTriggerSeconds();
             Clock.AdvanceInGameSeconds(inGameSeconds, pendingTrigger, allowAutoRollover, emitPricingTicks: false);
+        }
+
+        private double? GetNextPendingEventTriggerSeconds()
+        {
+            double? earliest = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            double? tip = WifeTips.GetPendingTipTriggerSeconds();
+            if (tip.HasValue && (!earliest.HasValue || tip.Value < earliest.Value))
+            {
+                earliest = tip;
+            }
+            if (Clock.IsWeekday && SurvivalState.EveningFamilyTimeBooked && !SurvivalState.EveningFamilyTimeCompletedToday)
+            {
+                double eveningSec = _settings.EveningFamilyTimeStartSeconds;
+                if (eveningSec >= Clock.InGameSeconds - 1e-7d && (!earliest.HasValue || eveningSec < earliest.Value))
+                {
+                    earliest = eveningSec;
+                }
+            }
+            return earliest;
         }
 
         public bool StepMarketPricingPulse()
@@ -129,9 +155,73 @@ namespace StockSim.Core.Market
 
         public SleepRolloverSummary SleepToNextMorning()
         {
-            double? pendingTrigger = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            double? pendingTrigger = GetNextPendingEventTriggerSeconds();
             Clock.SleepToNextMorning(pendingTrigger);
             return LastSleepSummary;
+        }
+
+        public HouseholdActionResult SpendTimeWithWife()
+        {
+            HouseholdActionResult canDo = Survival.CanSpendTimeWithWife(Clock.InGameSeconds);
+            if (!canDo.Success) return canDo;
+
+            double startSec = Clock.InGameSeconds;
+            double deltaSec = Math.Max(0, _settings.SpendTimeWithWifeMinutes) * 60.0d;
+            double maxAdvance = Math.Max(0.0d, GameClock.DayEndSeconds - Clock.InGameSeconds);
+            if (deltaSec > 0.0d && maxAdvance > 0.0d)
+            {
+                Clock.AdvanceInGameSeconds(Math.Min(deltaSec, maxAdvance), GetNextPendingEventTriggerSeconds(), allowAutoRollover: false);
+            }
+            return Survival.RecordSpendTimeWithWife(startSec);
+        }
+
+        public HouseholdActionResult PlayWithDaughter()
+        {
+            HouseholdActionResult canDo = Survival.CanPlayWithDaughter(Clock.InGameSeconds);
+            if (!canDo.Success) return canDo;
+
+            double startSec = Clock.InGameSeconds;
+            int minutes = Survival.GetPlayWithDaughterDurationMinutes(startSec);
+            double deltaSec = Math.Max(0, minutes) * 60.0d;
+            double maxAdvance = Math.Max(0.0d, GameClock.DayEndSeconds - Clock.InGameSeconds);
+            if (deltaSec > 0.0d && maxAdvance > 0.0d)
+            {
+                Clock.AdvanceInGameSeconds(Math.Min(deltaSec, maxAdvance), GetNextPendingEventTriggerSeconds(), allowAutoRollover: false);
+            }
+            return Survival.RecordPlayWithDaughter(startSec);
+        }
+
+        public HouseholdActionResult BookEveningFamilyTime(out bool rolledOverImmediately)
+        {
+            rolledOverImmediately = false;
+            HouseholdActionResult result = Survival.BookEveningFamilyTime(Clock.IsWeekday, Clock.InGameSeconds);
+            if (!result.Success) return result;
+
+            // If booked between 4:00 PM and 4:29 PM, immediately execute the 5 PM - 11 PM evening block & sleep cleanly to next 6 AM.
+            if (Clock.InGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d)
+            {
+                int boost = Survival.ExecuteBookedEveningFamilyTime();
+                OnEveningFamilyTimeCompleted?.Invoke(boost);
+                SleepToNextMorning();
+                rolledOverImmediately = true;
+                return new HouseholdActionResult(true, $"Enjoyed Evening Family Time (+{boost} mood to Father, Wife & Daughter).");
+            }
+            return result;
+        }
+
+        public WeekendOutingResult TakeWeekendOuting(WeekendOutingTier tier, int photoPoolCount = 3, bool rolloverImmediately = true)
+        {
+            WeekendOutingResult result = Survival.ExecuteWeekendOuting(tier, Clock.IsWeekend, photoPoolCount);
+            if (!result.Success) return result;
+
+            if (rolloverImmediately)
+            {
+                _skipNextMorningMoodDecay = true;
+                SleepRolloverSummary summary = SleepToNextMorning();
+                result.RolloverSummary = summary;
+            }
+            OnWeekendOutingCompleted?.Invoke(result);
+            return result;
         }
 
         public HouseholdActionResult PassTimeWithFamily(FamilyMember target, int minutes = 60)
@@ -257,6 +347,11 @@ namespace StockSim.Core.Market
                     Wife = SurvivalState.WifeUsesToday,
                     Daughter = SurvivalState.DaughterUsesToday
                 },
+                EveningQualityTimeSlotUsed = SurvivalState.EveningQualityTimeSlotUsed,
+                EveningFamilyTimeBooked = SurvivalState.EveningFamilyTimeBooked,
+                EveningFamilyTimeCompletedToday = SurvivalState.EveningFamilyTimeCompletedToday,
+                UsedOutingPhotoIndices = CloneUsedOutingPhotos(SurvivalState.UsedOutingPhotoIndices),
+                WifeTips = ToWifeTipSaveDto(WifeTips.CreateSnapshot()),
                 RunOutcomeState = (int)SurvivalState.RunOutcome,
                 DefeatReason = (int)SurvivalState.DefeatReason,
                 DemoMilestoneReached = SurvivalState.DemoMilestoneReached,
@@ -391,6 +486,25 @@ namespace StockSim.Core.Market
             else
             {
                 SurvivalState.ResetDailyCounters();
+            }
+
+            SurvivalState.EveningQualityTimeSlotUsed = dto.EveningQualityTimeSlotUsed;
+            SurvivalState.EveningFamilyTimeBooked = dto.EveningFamilyTimeBooked;
+            SurvivalState.EveningFamilyTimeCompletedToday = dto.EveningFamilyTimeCompletedToday;
+            SurvivalState.ReplaceUsedOutingPhotoIndices(dto.UsedOutingPhotoIndices);
+
+            if (dto.WifeTips != null)
+            {
+                WifeTipSchedulerSnapshot tipSnap = FromWifeTipSaveDto(dto.WifeTips);
+                WifeTips.RestoreSnapshot(tipSnap);
+                if (tipSnap.ScheduledTipToday != null && tipSnap.ScheduledTipToday.HasTriggered)
+                {
+                    PricingEngine.SetActiveSpikeAndFadeTip(WifeTips.ScheduledTipToday);
+                }
+                else
+                {
+                    PricingEngine.ClearActiveSpikeAndFadeTip();
+                }
             }
 
             SurvivalState.RunOutcome = Enum.IsDefined(typeof(RunOutcomeState), dto.RunOutcomeState)
@@ -543,13 +657,16 @@ namespace StockSim.Core.Market
         {
             if (dayNumber > 1)
             {
+                bool skipDecay = _skipNextMorningMoodDecay;
+                _skipNextMorningMoodDecay = false;
                 double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
                 LastSleepSummary = Survival.ProcessNewMorning(
                     date,
                     dayNumber,
                     Clock.LastRolloverWasAutoSleep,
                     _pendingMorningDividends,
-                    portfolioValue);
+                    portfolioValue,
+                    skipMoodDecay: skipDecay);
                 _pendingMorningDividends = null;
             }
 
@@ -558,11 +675,13 @@ namespace StockSim.Core.Market
                 NewsEntryData morning = NewsScheduler.OnNewDay(date, true, dayNumber);
                 bool promotePreviousClose = dayNumber > 1;
                 NewsApplicationResult result = PricingEngine.PrepareTradingDay(morning, promotePreviousClose);
+                WifeTips.OnNewTradingDay(true, FamilyMood.Wife, PricingEngine.Companies);
                 OnMorningNewsPublished?.Invoke(result);
             }
             else
             {
                 NewsScheduler.OnNewDay(date, false, dayNumber);
+                WifeTips.OnNewTradingDay(false, FamilyMood.Wife, PricingEngine.Companies);
             }
 
             OnDayRolledOver?.Invoke(date, dayNumber, isWeekday);
@@ -577,11 +696,26 @@ namespace StockSim.Core.Market
         private void HandleTimeProgressed(double inGameSeconds)
         {
             if (!Clock.IsWeekday) return;
+
             NewsEntryData breaking = NewsScheduler.TryTriggerScheduledBreakingNews(inGameSeconds);
             if (breaking != null)
             {
                 NewsApplicationResult result = PricingEngine.ApplyBreakingNews(breaking);
                 OnBreakingNewsPublished?.Invoke(result);
+            }
+
+            ActiveSpikeAndFadeTip tip = WifeTips.TryTriggerScheduledTip(inGameSeconds, PricingEngine);
+            if (tip != null)
+            {
+                OnWifeTipTriggered?.Invoke(tip);
+            }
+
+            if (SurvivalState.EveningFamilyTimeBooked
+                && !SurvivalState.EveningFamilyTimeCompletedToday
+                && inGameSeconds >= _settings.EveningFamilyTimeStartSeconds - 1e-7d)
+            {
+                int boost = Survival.ExecuteBookedEveningFamilyTime();
+                OnEveningFamilyTimeCompleted?.Invoke(boost);
             }
         }
 
@@ -606,6 +740,75 @@ namespace StockSim.Core.Market
         private void HandleFamilyTimePassed()
         {
             FamilyMood.ApplyBoost(_settings.FamilyMoodBoostOnPassTime);
+        }
+
+        private static Dictionary<int, List<int>> CloneUsedOutingPhotos(Dictionary<int, List<int>> source)
+        {
+            var copy = new Dictionary<int, List<int>>();
+            if (source == null) return copy;
+            foreach (var kv in source)
+            {
+                copy[kv.Key] = kv.Value != null ? new List<int>(kv.Value) : new List<int>();
+            }
+            return copy;
+        }
+
+        private static WifeTipSaveDto ToWifeTipSaveDto(WifeTipSchedulerSnapshot snap)
+        {
+            if (snap == null) return new WifeTipSaveDto();
+            return new WifeTipSaveDto
+            {
+                OnboardingTipTriggered = snap.OnboardingTipTriggered,
+                OnboardingScheduledTradingDay = snap.OnboardingScheduledTradingDay,
+                TradingDaysElapsed = snap.TradingDaysElapsed,
+                CooldownTradingDaysRemaining = snap.CooldownTradingDaysRemaining,
+                TipRngState = snap.TipRngState ?? "0",
+                ActiveTip = snap.ScheduledTipToday == null
+                    ? null
+                    : new ActiveSpikeAndFadeTipSaveDto
+                    {
+                        CompanyId = snap.ScheduledTipToday.CompanyId,
+                        CompanyName = snap.ScheduledTipToday.CompanyName,
+                        Ticker = snap.ScheduledTipToday.Ticker,
+                        TriggerSeconds = snap.ScheduledTipToday.TriggerSeconds,
+                        HasTriggered = snap.ScheduledTipToday.HasTriggered,
+                        EntryPrice = snap.ScheduledTipToday.EntryPrice,
+                        TargetGainUsd = snap.ScheduledTipToday.TargetGainUsd,
+                        ClimbDurationSeconds = snap.ScheduledTipToday.ClimbDurationSeconds,
+                        PeakHoldSeconds = snap.ScheduledTipToday.PeakHoldSeconds,
+                        FadeDurationSeconds = snap.ScheduledTipToday.FadeDurationSeconds,
+                        SpokenMessage = snap.ScheduledTipToday.SpokenMessage
+                    }
+            };
+        }
+
+        private static WifeTipSchedulerSnapshot FromWifeTipSaveDto(WifeTipSaveDto dto)
+        {
+            if (dto == null) return null;
+            return new WifeTipSchedulerSnapshot
+            {
+                OnboardingTipTriggered = dto.OnboardingTipTriggered,
+                OnboardingScheduledTradingDay = dto.OnboardingScheduledTradingDay,
+                TradingDaysElapsed = dto.TradingDaysElapsed,
+                CooldownTradingDaysRemaining = dto.CooldownTradingDaysRemaining,
+                TipRngState = dto.TipRngState ?? "0",
+                ScheduledTipToday = dto.ActiveTip == null
+                    ? null
+                    : new ActiveSpikeAndFadeTip
+                    {
+                        CompanyId = dto.ActiveTip.CompanyId ?? string.Empty,
+                        CompanyName = dto.ActiveTip.CompanyName ?? string.Empty,
+                        Ticker = dto.ActiveTip.Ticker ?? string.Empty,
+                        TriggerSeconds = dto.ActiveTip.TriggerSeconds,
+                        HasTriggered = dto.ActiveTip.HasTriggered,
+                        EntryPrice = dto.ActiveTip.EntryPrice,
+                        TargetGainUsd = dto.ActiveTip.TargetGainUsd,
+                        ClimbDurationSeconds = dto.ActiveTip.ClimbDurationSeconds,
+                        PeakHoldSeconds = dto.ActiveTip.PeakHoldSeconds,
+                        FadeDurationSeconds = dto.ActiveTip.FadeDurationSeconds,
+                        SpokenMessage = dto.ActiveTip.SpokenMessage ?? string.Empty
+                    }
+            };
         }
 
         private static DynamicNewsSaveDto ToDynamicSaveDto(NewsEntryData entry)

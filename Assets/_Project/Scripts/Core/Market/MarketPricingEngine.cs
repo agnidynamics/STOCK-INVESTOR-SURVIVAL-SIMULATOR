@@ -11,9 +11,30 @@ namespace StockSim.Core.Market
         private readonly IRandomSource _rng;
         private readonly List<CompanyRuntimeState> _companies = new List<CompanyRuntimeState>();
         private readonly Dictionary<string, CompanyRuntimeState> _byId = new Dictionary<string, CompanyRuntimeState>(StringComparer.Ordinal);
+        private ActiveSpikeAndFadeTip _activeSpikeAndFadeTip;
 
         public IReadOnlyList<CompanyRuntimeState> Companies => _companies;
         public IReadOnlyDictionary<string, CompanyRuntimeState> CompaniesById => _byId;
+        public ActiveSpikeAndFadeTip ActiveSpikeAndFadeTip => _activeSpikeAndFadeTip;
+
+        public void SetActiveSpikeAndFadeTip(ActiveSpikeAndFadeTip tip)
+        {
+            _activeSpikeAndFadeTip = tip;
+            if (tip != null && tip.HasTriggered)
+            {
+                CompanyRuntimeState target = GetCompany(tip.CompanyId);
+                if (target != null)
+                {
+                    target.TargetPrice = MathUtil.EnforcePriceFloor(
+                        MathUtil.Round2(tip.EvaluateCurvePrice(GameClock.MarketCloseSeconds)));
+                }
+            }
+        }
+
+        public void ClearActiveSpikeAndFadeTip()
+        {
+            _activeSpikeAndFadeTip = null;
+        }
 
         public MarketPricingEngine(MarketBalanceSettings settings, IRandomSource rng)
         {
@@ -46,6 +67,7 @@ namespace StockSim.Core.Market
 
         public NewsApplicationResult PrepareTradingDay(NewsEntryData morningNews, bool promotePreviousClose)
         {
+            _activeSpikeAndFadeTip = null;
             var outcomesBySector = new Dictionary<MarketSector, SectorNewsOutcome>();
             var outcomeList = new List<SectorNewsOutcome>();
 
@@ -336,6 +358,17 @@ namespace StockSim.Core.Market
             for (int i = 0; i < _companies.Count; i++)
             {
                 CompanyRuntimeState state = _companies[i];
+                if (_activeSpikeAndFadeTip != null
+                    && _activeSpikeAndFadeTip.HasTriggered
+                    && clampedSec >= _activeSpikeAndFadeTip.TriggerSeconds - 1e-7d
+                    && string.Equals(state.Definition.CompanyId, _activeSpikeAndFadeTip.CompanyId, StringComparison.Ordinal))
+                {
+                    double curvePrice = _activeSpikeAndFadeTip.EvaluateCurvePrice(clampedSec);
+                    state.CurrentPrice = MathUtil.EnforcePriceFloor(MathUtil.Round2(curvePrice));
+                    AppendIntradayPoint(state, clampedSec, state.CurrentPrice);
+                    continue;
+                }
+
                 RiskTierBalance tier = _settings.GetTierBalance(state.Definition.RiskTier);
 
                 double drift = (state.TargetPrice - state.CurrentPrice) / ticksRemaining;
@@ -378,6 +411,7 @@ namespace StockSim.Core.Market
                 AppendIntradayPoint(state, GameClock.MarketCloseSeconds, state.TargetPrice);
                 state.DailyClosingHistory.Add(new DailyClosingPrice(dayNumber, dateIso, state.CurrentPrice));
             }
+            _activeSpikeAndFadeTip = null;
         }
 
         private static void AppendIntradayPoint(CompanyRuntimeState state, double inGameSeconds, double price)

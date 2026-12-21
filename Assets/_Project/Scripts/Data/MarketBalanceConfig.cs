@@ -103,6 +103,30 @@ namespace StockSim.Data
         [SerializeField] private double catalystBaseEarnings = 0.03d;
         [SerializeField] private double catalystBaseLawsuitOrRecall = 0.035d;
 
+        [Header("Sprint 3B-2: Family Actions & Wife Tips (SDD v1.3)")]
+        [SerializeField] private int onboardingTipMaxDay = 3;
+        [SerializeField] private double onboardingTipMinPrice = 30.0d;
+        [SerializeField] private double onboardingTipMaxPrice = 50.0d;
+        [SerializeField] private double tipTargetGainUsd = 3.10d;
+        [SerializeField] private int tipClimbMinMinutes = 60;
+        [SerializeField] private int tipClimbMaxMinutes = 90;
+        [SerializeField] private int tipPeakHoldMinutes = 15;
+        [SerializeField] private int tipFadeMinutes = 75;
+        [SerializeField] private int wifeTipMinMood = 80;
+        [SerializeField] private double wifeHighMoodTipChance = 0.35d;
+        [SerializeField] private int wifeTipCooldownTradingDays = 2;
+        [SerializeField] private int spendTimeWithWifeMinutes = 120;
+        [SerializeField] private int spendTimeWithWifeMoodBoost = 12;
+        [SerializeField] private int spendTimeWithWifeFatherBoost = 4;
+        [SerializeField] private int playWithDaughterDayMinutes = 60;
+        [SerializeField] private int playWithDaughterEveningMinutes = 120;
+        [SerializeField] private int playWithDaughterMoodBoost = 5;
+        [SerializeField] private int playWithDaughterFatherBoost = 3;
+        [SerializeField] private double eveningFamilyTimeCutoffSeconds = 59400.0d;
+        [SerializeField] private double eveningFamilyTimeStartSeconds = 61200.0d;
+        [SerializeField] private int eveningFamilyTimeMinBoost = 1;
+        [SerializeField] private int eveningFamilyTimeMaxBoost = 2;
+
         public RiskTierBalanceData SafeTier => safeTier;
         public RiskTierBalanceData SteadyTier => steadyTier;
         public RiskTierBalanceData RiskyTier => riskyTier;
@@ -163,6 +187,28 @@ namespace StockSim.Data
         public double CatalystBaseMajorDeal => catalystBaseMajorDeal;
         public double CatalystBaseEarnings => catalystBaseEarnings;
         public double CatalystBaseLawsuitOrRecall => catalystBaseLawsuitOrRecall;
+        public int OnboardingTipMaxDay => onboardingTipMaxDay;
+        public double OnboardingTipMinPrice => onboardingTipMinPrice;
+        public double OnboardingTipMaxPrice => onboardingTipMaxPrice;
+        public double TipTargetGainUsd => tipTargetGainUsd;
+        public int TipClimbMinMinutes => tipClimbMinMinutes;
+        public int TipClimbMaxMinutes => tipClimbMaxMinutes;
+        public int TipPeakHoldMinutes => tipPeakHoldMinutes;
+        public int TipFadeMinutes => tipFadeMinutes;
+        public int WifeTipMinMood => wifeTipMinMood;
+        public double WifeHighMoodTipChance => wifeHighMoodTipChance;
+        public int WifeTipCooldownTradingDays => wifeTipCooldownTradingDays;
+        public int SpendTimeWithWifeMinutes => spendTimeWithWifeMinutes;
+        public int SpendTimeWithWifeMoodBoost => spendTimeWithWifeMoodBoost;
+        public int SpendTimeWithWifeFatherBoost => spendTimeWithWifeFatherBoost;
+        public int PlayWithDaughterDayMinutes => playWithDaughterDayMinutes;
+        public int PlayWithDaughterEveningMinutes => playWithDaughterEveningMinutes;
+        public int PlayWithDaughterMoodBoost => playWithDaughterMoodBoost;
+        public int PlayWithDaughterFatherBoost => playWithDaughterFatherBoost;
+        public double EveningFamilyTimeCutoffSeconds => eveningFamilyTimeCutoffSeconds;
+        public double EveningFamilyTimeStartSeconds => eveningFamilyTimeStartSeconds;
+        public int EveningFamilyTimeMinBoost => eveningFamilyTimeMinBoost;
+        public int EveningFamilyTimeMaxBoost => eveningFamilyTimeMaxBoost;
 
         public void ApplySddDefaults()
         {
@@ -236,6 +282,28 @@ namespace StockSim.Data
             catalystBaseMajorDeal = 0.025d;
             catalystBaseEarnings = 0.03d;
             catalystBaseLawsuitOrRecall = 0.035d;
+            onboardingTipMaxDay = 3;
+            onboardingTipMinPrice = 30.0d;
+            onboardingTipMaxPrice = 50.0d;
+            tipTargetGainUsd = 3.10d;
+            tipClimbMinMinutes = 60;
+            tipClimbMaxMinutes = 90;
+            tipPeakHoldMinutes = 15;
+            tipFadeMinutes = 75;
+            wifeTipMinMood = 80;
+            wifeHighMoodTipChance = 0.35d;
+            wifeTipCooldownTradingDays = 2;
+            spendTimeWithWifeMinutes = 120;
+            spendTimeWithWifeMoodBoost = 12;
+            spendTimeWithWifeFatherBoost = 4;
+            playWithDaughterDayMinutes = 60;
+            playWithDaughterEveningMinutes = 120;
+            playWithDaughterMoodBoost = 5;
+            playWithDaughterFatherBoost = 3;
+            eveningFamilyTimeCutoffSeconds = 59400.0d;
+            eveningFamilyTimeStartSeconds = 61200.0d;
+            eveningFamilyTimeMinBoost = 1;
+            eveningFamilyTimeMaxBoost = 2;
         }
 
         public MarketBalanceSettings ToCoreSettings()
@@ -301,7 +369,29 @@ namespace StockSim.Data
                 CatalystBaseGovtContract = catalystBaseGovtContract,
                 CatalystBaseMajorDeal = catalystBaseMajorDeal,
                 CatalystBaseEarnings = catalystBaseEarnings,
-                CatalystBaseLawsuitOrRecall = catalystBaseLawsuitOrRecall
+                CatalystBaseLawsuitOrRecall = catalystBaseLawsuitOrRecall,
+                OnboardingTipMaxDay = onboardingTipMaxDay,
+                OnboardingTipMinPrice = onboardingTipMinPrice,
+                OnboardingTipMaxPrice = onboardingTipMaxPrice,
+                TipTargetGainUsd = tipTargetGainUsd,
+                TipClimbMinMinutes = tipClimbMinMinutes,
+                TipClimbMaxMinutes = tipClimbMaxMinutes,
+                TipPeakHoldMinutes = tipPeakHoldMinutes,
+                TipFadeMinutes = tipFadeMinutes,
+                WifeTipMinMood = wifeTipMinMood,
+                WifeHighMoodTipChance = wifeHighMoodTipChance,
+                WifeTipCooldownTradingDays = wifeTipCooldownTradingDays,
+                SpendTimeWithWifeMinutes = spendTimeWithWifeMinutes,
+                SpendTimeWithWifeMoodBoost = spendTimeWithWifeMoodBoost,
+                SpendTimeWithWifeFatherBoost = spendTimeWithWifeFatherBoost,
+                PlayWithDaughterDayMinutes = playWithDaughterDayMinutes,
+                PlayWithDaughterEveningMinutes = playWithDaughterEveningMinutes,
+                PlayWithDaughterMoodBoost = playWithDaughterMoodBoost,
+                PlayWithDaughterFatherBoost = playWithDaughterFatherBoost,
+                EveningFamilyTimeCutoffSeconds = eveningFamilyTimeCutoffSeconds,
+                EveningFamilyTimeStartSeconds = eveningFamilyTimeStartSeconds,
+                EveningFamilyTimeMinBoost = eveningFamilyTimeMinBoost,
+                EveningFamilyTimeMaxBoost = eveningFamilyTimeMaxBoost
             };
         }
     }

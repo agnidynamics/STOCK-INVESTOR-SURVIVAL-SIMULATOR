@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using TMPro;
 using UnityEngine;
 
@@ -59,6 +60,7 @@ namespace SISS.UI.HUD
 
         public HudNavTab ActiveTab { get; private set; } = HudNavTab.Home;
         public bool AreAfterHoursButtonsVisible { get; private set; } = true;
+        private Coroutine _transientSubtitleRoutine;
 
         private void Awake()
         {
@@ -84,7 +86,7 @@ namespace SISS.UI.HUD
 
         public void ApplyShortcutButtonLabels()
         {
-            if (homeLabel != null) homeLabel.text = "Home [H]";
+            if (homeLabel != null) homeLabel.text = "Family [H]";
             if (shopLabel != null) shopLabel.text = "Shop [B]";
             if (sleepLabel != null) sleepLabel.text = "Sleep [L]";
         }
@@ -94,13 +96,14 @@ namespace SISS.UI.HUD
             ResolveNavReferences();
             AreAfterHoursButtonsVisible = visible;
 
-            if (navDivider != null && navDivider.activeSelf != visible)
+            // Family [H] stays visible all day (weekdays & weekends); Shop [B] and Sleep [L] show only at/after 4 PM or weekends.
+            if (navDivider != null && !navDivider.activeSelf)
             {
-                navDivider.SetActive(visible);
+                navDivider.SetActive(true);
             }
-            if (homeButton != null && homeButton.gameObject.activeSelf != visible)
+            if (homeButton != null && !homeButton.gameObject.activeSelf)
             {
-                homeButton.gameObject.SetActive(visible);
+                homeButton.gameObject.SetActive(true);
             }
             if (shopButton != null && shopButton.gameObject.activeSelf != visible)
             {
@@ -241,8 +244,36 @@ namespace SISS.UI.HUD
             }
         }
 
+        public void ShowTransientSubtitle(string message, float durationSeconds = 8.0f)
+        {
+            if (_transientSubtitleRoutine != null)
+            {
+                StopCoroutine(_transientSubtitleRoutine);
+                _transientSubtitleRoutine = null;
+            }
+            if (string.IsNullOrEmpty(message))
+            {
+                HideSubtitle();
+                return;
+            }
+            _transientSubtitleRoutine = StartCoroutine(TransientSubtitleRoutine(message, Mathf.Max(1.0f, durationSeconds)));
+        }
+
+        private IEnumerator TransientSubtitleRoutine(string message, float duration)
+        {
+            ShowSubtitle(message);
+            yield return new WaitForSecondsRealtime(duration);
+            HideSubtitle();
+            _transientSubtitleRoutine = null;
+        }
+
         public void HideSubtitle()
         {
+            if (_transientSubtitleRoutine != null)
+            {
+                StopCoroutine(_transientSubtitleRoutine);
+                _transientSubtitleRoutine = null;
+            }
             if (subtitleText != null)
             {
                 subtitleText.text = string.Empty;

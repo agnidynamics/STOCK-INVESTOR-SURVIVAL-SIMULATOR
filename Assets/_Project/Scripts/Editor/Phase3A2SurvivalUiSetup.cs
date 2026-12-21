@@ -1,4 +1,6 @@
 using SISS.UI.HUD;
+using StockSim.Core.Household;
+using StockSim.Data;
 using StockSim.Runtime.Household;
 using StockSim.Runtime.Household.Modals;
 using StockSim.Runtime.Player;
@@ -23,6 +25,8 @@ namespace StockSim.Editor
     public static class Phase3A2SurvivalUiSetup
     {
         private const string SpritesFolder = "Assets/_Project/Art/UI/Workstation/Sprites";
+        private const string OutingsSpritesFolder = "Assets/_Project/Art/UI/Outings";
+        private const string OutingCatalogAssetPath = "Assets/Data Sets/Other/OutingPhotoCatalog.asset";
         private const string PlayerHudPrefabPath = "Assets/_Project/Prefabs/UI/PlayerHUD.prefab";
         private const string WifePrefabPath = "Assets/_Project/Prefabs/Characters/NPC_Wife.prefab";
         private const string DaughterPrefabPath = "Assets/_Project/Prefabs/Characters/NPC_Daughter.prefab";
@@ -40,8 +44,11 @@ namespace StockSim.Editor
             InvestorProUiBuilder.BuildAll();
             Phase3A1DataSetup.SetupAll();
 
-            // 2. Build survival modals inside PlayerHUD.prefab
-            BuildModalsInPlayerHudPrefab();
+            // 2. Generate placeholder Weekend Outing photo cards & catalog asset
+            OutingPhotoCatalog outingCatalog = CreateOrUpdateOutingPhotoCatalog();
+
+            // 3. Build survival modals inside PlayerHUD.prefab
+            BuildModalsInPlayerHudPrefab(outingCatalog);
 
             // 3. Create NPC_Wife & NPC_Daughter prefabs with decoupled VisualMesh children
             GameObject wifePrefab = BuildNpcPrefab(
@@ -72,7 +79,7 @@ namespace StockSim.Editor
             Debug.Log("[Phase3A2SurvivalUiSetup] Phase 3A-2 modals, NPC prefabs, and SampleScene wiring completed.");
         }
 
-        private static void BuildModalsInPlayerHudPrefab()
+        private static void BuildModalsInPlayerHudPrefab(OutingPhotoCatalog outingCatalog)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(PlayerHudPrefabPath);
             if (root == null)
@@ -90,11 +97,13 @@ namespace StockSim.Editor
                 HudPreviewState previewState = root.GetComponent<HudPreviewState>();
                 if (previewState != null) previewState.enabled = false;
 
-                // Remove prior generated Phase 3A-2 objects for clean idempotent rebuild
+                // Remove prior generated objects for clean idempotent rebuild
                 string[] generatedNames =
                 {
                     "SleepModalPanel",
                     "HomeModalPanel",
+                    "FamilyAndBillsModalPanel",
+                    "WeekendOutingModalPanel",
                     "ShopModalPanel",
                     "MorningStatementModalPanel",
                     "FamilyDialogueModalPanel",
@@ -108,29 +117,52 @@ namespace StockSim.Editor
                 }
 
                 SleepModalView sleepModal = BuildSleepModal(root.transform);
-                HomeModalView homeModal = BuildHomeModal(root.transform);
+                FamilyAndBillsModalView familyAndBillsModal = BuildFamilyAndBillsModal(root.transform);
+                WeekendOutingModalView outingModal = BuildWeekendOutingModal(root.transform);
                 ShopModalView shopModal = BuildShopModal(root.transform);
                 MorningStatementModalView morningModal = BuildMorningStatementModal(root.transform);
                 FamilyDialogueModalView dialogueModal = BuildFamilyDialogueModal(root.transform);
                 OutcomeModalView outcomeModal = BuildOutcomeModal(root.transform);
                 CanvasGroup fadeOverlay = BuildSleepFadeOverlay(root.transform);
 
+                // Ensure SubtitleStrip renders cleanly above modals (below SleepFadeOverlay)
+                Transform subTr = root.transform.Find("SubtitleStrip");
+                if (subTr != null)
+                {
+                    subTr.SetSiblingIndex(Mathf.Max(0, fadeOverlay.transform.GetSiblingIndex()));
+                }
+
+                PlayerHudController hudCtrl = root.GetComponent<PlayerHudController>();
                 HouseholdUiCoordinator coord = root.GetComponent<HouseholdUiCoordinator>();
                 if (coord == null) coord = root.AddComponent<HouseholdUiCoordinator>();
 
                 var so = new SerializedObject(coord);
-                so.FindProperty("hudController").objectReferenceValue = root.GetComponent<PlayerHudController>();
+                so.FindProperty("hudController").objectReferenceValue = hudCtrl;
                 so.FindProperty("hudSync").objectReferenceValue = root.GetComponent<PlayerHudMarketSync>();
                 so.FindProperty("sleepModal").objectReferenceValue = sleepModal;
-                so.FindProperty("homeModal").objectReferenceValue = homeModal;
+                so.FindProperty("familyAndBillsModal").objectReferenceValue = familyAndBillsModal;
+                so.FindProperty("weekendOutingModal").objectReferenceValue = outingModal;
                 so.FindProperty("shopModal").objectReferenceValue = shopModal;
                 so.FindProperty("morningStatementModal").objectReferenceValue = morningModal;
                 so.FindProperty("familyDialogueModal").objectReferenceValue = dialogueModal;
                 so.FindProperty("outcomeModal").objectReferenceValue = outcomeModal;
+                so.FindProperty("outingPhotoCatalog").objectReferenceValue = outingCatalog;
                 so.FindProperty("sleepFadeOverlay").objectReferenceValue = fadeOverlay;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
-                PlayerHudController hudCtrl = root.GetComponent<PlayerHudController>();
+                // Attach decoupled WifeVoiceCuePlayer + AudioSource on PlayerHUD
+                AudioSource voiceSource = root.GetComponent<AudioSource>();
+                if (voiceSource == null) voiceSource = root.AddComponent<AudioSource>();
+                voiceSource.playOnAwake = false;
+                WifeVoiceCuePlayer voicePlayer = root.GetComponent<WifeVoiceCuePlayer>();
+                if (voicePlayer == null) voicePlayer = root.AddComponent<WifeVoiceCuePlayer>();
+                var vpSo = new SerializedObject(voicePlayer);
+                vpSo.FindProperty("hudController").objectReferenceValue = hudCtrl;
+                vpSo.FindProperty("voiceAudioSource").objectReferenceValue = voiceSource;
+                vpSo.FindProperty("subtitlesEnabled").boolValue = true;
+                vpSo.FindProperty("subtitleDurationSeconds").floatValue = 8.0f;
+                vpSo.ApplyModifiedPropertiesWithoutUndo();
+
                 Transform hudBar = root.transform.Find("BottomHudBar");
                 if (hudCtrl != null && hudBar != null)
                 {
@@ -144,7 +176,7 @@ namespace StockSim.Editor
                     TMP_Text shLbl = shopTr != null ? shopTr.GetComponentInChildren<TMP_Text>(true) : null;
                     TMP_Text slLbl = sleepTr != null ? sleepTr.GetComponentInChildren<TMP_Text>(true) : null;
 
-                    if (hLbl != null) hLbl.text = "Home [H]";
+                    if (hLbl != null) hLbl.text = "Family [H]";
                     if (shLbl != null) shLbl.text = "Shop [B]";
                     if (slLbl != null) slLbl.text = "Sleep [L]";
 
@@ -245,13 +277,29 @@ namespace StockSim.Editor
             return view;
         }
 
-        private static HomeModalView BuildHomeModal(Transform parent)
+        private static FamilyAndBillsModalView BuildFamilyAndBillsModal(Transform parent)
         {
-            GameObject modal = CreateModalShell("HomeModalPanel", parent, new Vector2(980f, 760f), out Image card, out Button backdropBtn);
+            GameObject modal = CreateModalShell("FamilyAndBillsModalPanel", parent, new Vector2(1040f, 790f), out Image card, out Button backdropBtn);
             AddTopAccent(card.transform, InvestorProTheme.AccentCyanBright);
 
-            TMP_Text title = CreateText("Title", card.transform, "HOUSEHOLD & MEDICAL LOAN", 28f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(title.rectTransform, 32f, -22f, 680f, 38f);
+            TMP_Text title = CreateText("Title", card.transform, "FAMILY & BILLS", 28f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(title.rectTransform, 32f, -20f, 400f, 38f);
+
+            // 2-Tab Bar
+            GameObject tabBar = CreateRect("TabBar", card.transform);
+            RectTransform tbRt = tabBar.GetComponent<RectTransform>();
+            tbRt.anchorMin = new Vector2(0f, 1f);
+            tbRt.anchorMax = new Vector2(0f, 1f);
+            tbRt.pivot = new Vector2(0f, 1f);
+            tbRt.anchoredPosition = new Vector2(360f, -20f);
+            tbRt.sizeDelta = new Vector2(440f, 44f);
+            var tbHlg = tabBar.AddComponent<HorizontalLayoutGroup>();
+            tbHlg.spacing = 12f;
+            tbHlg.childControlWidth = false;
+            tbHlg.childControlHeight = true;
+
+            Button familyTabBtn = CreateCompactButton("FamilyTabBtn", tabBar.transform, "Family", 200f, 44f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 17f, out Image familyTabBg, out TMP_Text familyTabLbl);
+            Button loanTabBtn = CreateCompactButton("LoanTabBtn", tabBar.transform, "Loan & Bills", 210f, 44f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextMuted, 17f, out Image loanTabBg, out TMP_Text loanTabLbl);
 
             Button closeBtn = CreateCompactButton("CloseBtn", card.transform, "Close", 128f, 44f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 17f, out _, out _);
             RectTransform clRt = closeBtn.GetComponent<RectTransform>();
@@ -261,8 +309,110 @@ namespace StockSim.Editor
             clRt.anchoredPosition = new Vector2(-28f, -20f);
             clRt.sizeDelta = new Vector2(128f, 44f);
 
-            // Section 1: Medical Loan & Repay Principal (Top Box)
-            Image loanBox = CreateCardBox("LoanSection", card.transform, 32f, -76f, -64f, 344f, InvestorProTheme.BarNavy);
+            // ==================== TAB 1: FAMILY ====================
+            GameObject familyPanel = CreateRect("FamilyTabPanel", card.transform);
+            RectTransform fpRt = familyPanel.GetComponent<RectTransform>();
+            fpRt.anchorMin = Vector2.zero;
+            fpRt.anchorMax = Vector2.one;
+            fpRt.offsetMin = new Vector2(32f, 24f);
+            fpRt.offsetMax = new Vector2(-32f, -78f);
+
+            // Moods Row Box
+            Image moodBox = CreateRoundedImage("MoodsBox", familyPanel.transform, InvestorProTheme.BarNavy, _cardSprite);
+            RectTransform mbRt = moodBox.rectTransform;
+            mbRt.anchorMin = new Vector2(0f, 1f);
+            mbRt.anchorMax = new Vector2(1f, 1f);
+            mbRt.pivot = new Vector2(0.5f, 1f);
+            mbRt.anchoredPosition = Vector2.zero;
+            mbRt.sizeDelta = new Vector2(0f, 122f);
+
+            TMP_Text moodHdr = CreateText("MoodHdr", moodBox.transform, "FAMILY MOOD", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(moodHdr.rectTransform, 22f, -12f, 240f, 22f);
+            TMP_Text combinedBadge = CreateText("CombinedBadge", moodBox.transform, "Combined: 75% (Happy)", 18f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineRight);
+            combinedBadge.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+            combinedBadge.rectTransform.anchorMax = new Vector2(1f, 1f);
+            combinedBadge.rectTransform.pivot = new Vector2(1f, 1f);
+            combinedBadge.rectTransform.anchoredPosition = new Vector2(-22f, -10f);
+            combinedBadge.rectTransform.sizeDelta = new Vector2(0f, 26f);
+
+            GameObject moodCols = CreateRect("MoodCols", moodBox.transform);
+            RectTransform mcRt = moodCols.GetComponent<RectTransform>();
+            mcRt.anchorMin = new Vector2(0f, 0f);
+            mcRt.anchorMax = new Vector2(1f, 1f);
+            mcRt.offsetMin = new Vector2(22f, 16f);
+            mcRt.offsetMax = new Vector2(-22f, -42f);
+            var mcHlg = moodCols.AddComponent<HorizontalLayoutGroup>();
+            mcHlg.spacing = 24f;
+            mcHlg.childControlWidth = true;
+            mcHlg.childControlHeight = true;
+            mcHlg.childForceExpandWidth = true;
+            mcHlg.childForceExpandHeight = true;
+
+            BuildMoodBarColumn("FatherMood", moodCols.transform, "Father: 75% (Happy)", out Image fatherFill, out TMP_Text fatherTxt);
+            BuildMoodBarColumn("WifeMood", moodCols.transform, "Wife: 75% (Happy)", out Image wifeFill, out TMP_Text wifeTxt);
+            BuildMoodBarColumn("DaughterMood", moodCols.transform, "Daughter: 75% (Happy)", out Image daughterFill, out TMP_Text daughterTxt);
+
+            // Daily Family Actions Stack
+            GameObject actionsStack = CreateRect("DailyActions", familyPanel.transform);
+            RectTransform asRt = actionsStack.GetComponent<RectTransform>();
+            asRt.anchorMin = new Vector2(0f, 1f);
+            asRt.anchorMax = new Vector2(1f, 1f);
+            asRt.pivot = new Vector2(0.5f, 1f);
+            asRt.anchoredPosition = new Vector2(0f, -138f);
+            asRt.sizeDelta = new Vector2(0f, 276f);
+            var asVlg = actionsStack.AddComponent<VerticalLayoutGroup>();
+            asVlg.spacing = 12f;
+            asVlg.childControlWidth = true;
+            asVlg.childControlHeight = false;
+            asVlg.childForceExpandWidth = true;
+
+            BuildFamilyActionCard("WifeTimeCard", actionsStack.transform, "Spend Time with Wife", "$0 | Skips 2 hrs", "Start",
+                out Button wifeTimeBtn, out TMP_Text wifeTimeTitle, out TMP_Text wifeTimeDesc, out TMP_Text wifeTimeStatus);
+            BuildFamilyActionCard("DaughterTimeCard", actionsStack.transform, "Play with Daughter", "$0 | Skips 1 hr", "Start",
+                out Button daughterTimeBtn, out TMP_Text daughterTimeTitle, out TMP_Text daughterTimeDesc, out TMP_Text daughterTimeStatus);
+            BuildFamilyActionCard("EveningFamilyCard", actionsStack.transform, "Evening Family Time (5:00 PM - 11:00 PM)", "$0 | Book before 4:30 PM", "Book",
+                out Button eveningFamilyBtn, out TMP_Text eveningFamilyTitle, out TMP_Text eveningFamilyDesc, out TMP_Text eveningFamilyStatus);
+
+            // Weekend Outings Section
+            TMP_Text outingsHdr = CreateText("OutingsHdr", familyPanel.transform, "WEEKEND OUTINGS (FULL DAY -> NEXT DAY 6:00 AM)", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(outingsHdr.rectTransform, 2f, -434f, 620f, 24f);
+            TMP_Text outingsLocked = CreateText("OutingsLockedHint", familyPanel.transform, "Available Saturday & Sunday", 15f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineRight);
+            outingsLocked.rectTransform.anchorMin = new Vector2(0.55f, 1f);
+            outingsLocked.rectTransform.anchorMax = new Vector2(1f, 1f);
+            outingsLocked.rectTransform.pivot = new Vector2(1f, 1f);
+            outingsLocked.rectTransform.anchoredPosition = new Vector2(-2f, -434f);
+            outingsLocked.rectTransform.sizeDelta = new Vector2(0f, 24f);
+
+            GameObject outingRow = CreateRect("WeekendOutingRow", familyPanel.transform);
+            RectTransform orRt = outingRow.GetComponent<RectTransform>();
+            orRt.anchorMin = new Vector2(0f, 1f);
+            orRt.anchorMax = new Vector2(1f, 1f);
+            orRt.pivot = new Vector2(0.5f, 1f);
+            orRt.anchoredPosition = new Vector2(0f, -464f);
+            orRt.sizeDelta = new Vector2(0f, 174f);
+            var orHlg = outingRow.AddComponent<HorizontalLayoutGroup>();
+            orHlg.spacing = 16f;
+            orHlg.childControlWidth = true;
+            orHlg.childControlHeight = true;
+            orHlg.childForceExpandWidth = true;
+            orHlg.childForceExpandHeight = true;
+
+            BuildOutingTierCard("OutingParkCard", outingRow.transform, "Park & Ice Cream", "$40", "+8 Father | +10 Wife | +12 Daughter", out Button outingParkBtn, out TMP_Text outingParkStatus);
+            BuildOutingTierCard("OutingMovieCard", outingRow.transform, "Movie & Dinner", "$110", "+12 Father | +16 Wife | +15 Daughter", out Button outingMovieBtn, out TMP_Text outingMovieStatus);
+            BuildOutingTierCard("OutingMallCard", outingRow.transform, "Shopping Mall & Treat", "$220", "+16 Father | +22 Wife | +22 Daughter", out Button outingMallBtn, out TMP_Text outingMallStatus);
+
+            TMP_Text famFeedback = CreateText("FamilyFeedbackText", familyPanel.transform, "Tip: After 4:00 PM, Wife (2 hrs) and Daughter (2 hrs) share 1 Evening Quality-Time Slot.", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            SetBottomLeftRect(famFeedback.rectTransform, 2f, 4f, 960f, 28f);
+
+            // ==================== TAB 2: LOAN & BILLS ====================
+            GameObject loanPanel = CreateRect("LoanTabPanel", card.transform);
+            RectTransform lpRt = loanPanel.GetComponent<RectTransform>();
+            lpRt.anchorMin = Vector2.zero;
+            lpRt.anchorMax = Vector2.one;
+            lpRt.offsetMin = new Vector2(32f, 24f);
+            lpRt.offsetMax = new Vector2(-32f, -78f);
+
+            Image loanBox = CreateCardBox("LoanSection", loanPanel.transform, 0f, -6f, 0f, 356f, InvestorProTheme.BarNavy);
 
             TMP_Text loanHdr = CreateText("LoanSectionHdr", loanBox.transform, "MEDICAL LOAN", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
             SetTopLeftRect(loanHdr.rectTransform, 22f, -14f, 240f, 22f);
@@ -277,14 +427,12 @@ namespace StockSim.Editor
             emiTxt.rectTransform.anchoredPosition = new Vector2(-22f, -42f);
             emiTxt.rectTransform.sizeDelta = new Vector2(0f, 32f);
 
-            // Overdue EMI Banner (conditional)
-            Image overdueEmiBg = CreateCardBox("OverdueEmiBanner", loanBox.transform, 22f, -82f, -44f, 44f, InvestorProTheme.NegativePillBg);
+            Image overdueEmiBg = CreateCardBox("OverdueEmiBanner", loanBox.transform, 22f, -84f, -44f, 44f, InvestorProTheme.NegativePillBg);
             TMP_Text overdueEmiTxt = CreateText("OverdueEmiText", overdueEmiBg.transform, "OVERDUE EMI: $400.00", 16f, FontStyles.Bold, InvestorProTheme.NegativeRed, TextAlignmentOptions.MidlineLeft);
             overdueEmiTxt.rectTransform.anchorMin = Vector2.zero;
             overdueEmiTxt.rectTransform.anchorMax = new Vector2(0.70f, 1f);
             overdueEmiTxt.rectTransform.offsetMin = new Vector2(14f, 0f);
             overdueEmiTxt.rectTransform.offsetMax = Vector2.zero;
-
             Button payOverdueEmiBtn = CreateCompactButton("PayOverdueEmiBtn", overdueEmiBg.transform, "Pay Overdue EMI", 210f, 34f, InvestorProTheme.SellRedBg, InvestorProTheme.TextPrimary, 15f, out _, out _);
             RectTransform poeRt = payOverdueEmiBtn.GetComponent<RectTransform>();
             poeRt.anchorMin = new Vector2(1f, 0.5f);
@@ -294,29 +442,25 @@ namespace StockSim.Editor
             poeRt.sizeDelta = new Vector2(210f, 34f);
             overdueEmiBg.gameObject.SetActive(false);
 
-            // Repay Controls Row
             TMP_Text repayHdr = CreateText("RepayHdr", loanBox.transform, "REPAY PRINCIPAL", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(repayHdr.rectTransform, 22f, -134f, 300f, 22f);
+            SetTopLeftRect(repayHdr.rectTransform, 22f, -138f, 300f, 22f);
 
             GameObject ctrlRow = CreateRect("RepayControlsRow", loanBox.transform);
             RectTransform rcRt = ctrlRow.GetComponent<RectTransform>();
             rcRt.anchorMin = new Vector2(0f, 1f);
             rcRt.anchorMax = new Vector2(1f, 1f);
             rcRt.pivot = new Vector2(0.5f, 1f);
-            rcRt.anchoredPosition = new Vector2(0f, -162f);
+            rcRt.anchoredPosition = new Vector2(0f, -166f);
             rcRt.sizeDelta = new Vector2(-44f, 48f);
             var hlg = ctrlRow.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 10f;
             hlg.childControlWidth = false;
             hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = true;
 
             Button minusBtn = CreateCompactButton("MinusBtn", ctrlRow.transform, "-$50", 78f, 48f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 17f, out _, out _);
             Image amtPill = CreateRoundedImage("AmountPill", ctrlRow.transform, InvestorProTheme.CardSlate, _pillSprite);
             amtPill.GetComponent<RectTransform>().sizeDelta = new Vector2(170f, 48f);
-            var amtLe = amtPill.gameObject.AddComponent<LayoutElement>();
-            amtLe.preferredWidth = 170f;
+            amtPill.gameObject.AddComponent<LayoutElement>().preferredWidth = 170f;
             TMP_Text repayAmtTxt = CreateText("AmountText", amtPill.transform, "$500.00", 20f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.Center);
             StretchFull(repayAmtTxt.rectTransform);
             Button plusBtn = CreateCompactButton("PlusBtn", ctrlRow.transform, "+$50", 78f, 48f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 17f, out _, out _);
@@ -326,40 +470,30 @@ namespace StockSim.Editor
             Button pMax = CreateCompactButton("PresetMax", ctrlRow.transform, "Max", 92f, 48f, InvestorProTheme.InfoBtnBg, InvestorProTheme.AccentCyanBright, 16f, out _, out _);
 
             TMP_Text cashPrev = CreateText("CashPreview", loanBox.transform, "Cash: $5,000.00  ->  $4,500.00", 18f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(cashPrev.rectTransform, 22f, -222f, 420f, 28f);
-
+            SetTopLeftRect(cashPrev.rectTransform, 22f, -228f, 430f, 28f);
             TMP_Text loanPrev = CreateText("LoanPreview", loanBox.transform, "Loan: $10,000.00  ->  $9,500.00", 18f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(loanPrev.rectTransform, 450f, -222f, 400f, 28f);
+            SetTopLeftRect(loanPrev.rectTransform, 460f, -228f, 430f, 28f);
 
             TMP_Text feedbackTxt = CreateText("FeedbackText", loanBox.transform, "", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(feedbackTxt.rectTransform, 22f, -264f, 610f, 56f);
+            SetTopLeftRect(feedbackTxt.rectTransform, 22f, -270f, 640f, 56f);
 
             Button confirmPayBtn = CreateCompactButton("ConfirmPaymentBtn", loanBox.transform, "Confirm Payment", 240f, 48f, InvestorProTheme.BuyGreenBg, InvestorProTheme.TextPrimary, 18f, out _, out _);
-            RectTransform cpRt = confirmPayBtn.GetComponent<RectTransform>();
-            cpRt.anchorMin = new Vector2(1f, 0f);
-            cpRt.anchorMax = new Vector2(1f, 0f);
-            cpRt.pivot = new Vector2(1f, 0f);
-            cpRt.anchoredPosition = new Vector2(-22f, 18f);
-            cpRt.sizeDelta = new Vector2(240f, 48f);
+            SetBottomRightRect(confirmPayBtn.GetComponent<RectTransform>(), -22f, 20f, 240f, 48f);
 
-            // Section 2: Bills & Dividends
-            Image billsBox = CreateCardBox("BillsDividendsSection", card.transform, 32f, -434f, -64f, 140f, InvestorProTheme.BarNavy);
+            Image billsBox = CreateCardBox("BillsDividendsSection", loanPanel.transform, 0f, -382f, 0f, 164f, InvestorProTheme.BarNavy);
             TMP_Text billsHdr = CreateText("BillsHdr", billsBox.transform, "UPCOMING BILLS & DIVIDENDS", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(billsHdr.rectTransform, 22f, -12f, 400f, 22f);
-
+            SetTopLeftRect(billsHdr.rectTransform, 22f, -14f, 400f, 22f);
             TMP_Text nextBillTxt = CreateText("NextBillDueText", billsBox.transform, "Next Bill (Jul 05): ~$50 - $100", 18f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(nextBillTxt.rectTransform, 22f, -42f, 430f, 28f);
-
+            SetTopLeftRect(nextBillTxt.rectTransform, 22f, -46f, 450f, 28f);
             TMP_Text estDivTxt = CreateText("EstDividendsText", billsBox.transform, "Est. Dividends (Jul 01): +$0.00/mo", 18f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(estDivTxt.rectTransform, 460f, -42f, 420f, 28f);
+            SetTopLeftRect(estDivTxt.rectTransform, 480f, -46f, 450f, 28f);
 
-            Image overdueBillBg = CreateCardBox("OverdueBillBanner", billsBox.transform, 22f, -80f, -44f, 44f, InvestorProTheme.NegativePillBg);
+            Image overdueBillBg = CreateCardBox("OverdueBillBanner", billsBox.transform, 22f, -92f, -44f, 48f, InvestorProTheme.NegativePillBg);
             TMP_Text overdueBillTxt = CreateText("OverdueBillText", overdueBillBg.transform, "OVERDUE BILL: $75.00", 16f, FontStyles.Bold, InvestorProTheme.NegativeRed, TextAlignmentOptions.MidlineLeft);
             overdueBillTxt.rectTransform.anchorMin = Vector2.zero;
             overdueBillTxt.rectTransform.anchorMax = new Vector2(0.70f, 1f);
             overdueBillTxt.rectTransform.offsetMin = new Vector2(14f, 0f);
             overdueBillTxt.rectTransform.offsetMax = Vector2.zero;
-
             Button payOverdueBillBtn = CreateCompactButton("PayOverdueBillBtn", overdueBillBg.transform, "Pay Overdue Bill", 210f, 34f, InvestorProTheme.SellRedBg, InvestorProTheme.TextPrimary, 15f, out _, out _);
             RectTransform pobRt = payOverdueBillBtn.GetComponent<RectTransform>();
             pobRt.anchorMin = new Vector2(1f, 0.5f);
@@ -369,22 +503,51 @@ namespace StockSim.Editor
             pobRt.sizeDelta = new Vector2(210f, 34f);
             overdueBillBg.gameObject.SetActive(false);
 
-            // Section 3: Family Status
-            Image familyBox = CreateCardBox("FamilyStatusSection", card.transform, 32f, -588f, -64f, 140f, InvestorProTheme.BarNavy);
-            TMP_Text famHdr = CreateText("FamilyHdr", familyBox.transform, "FAMILY MOOD & COMFORT", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(famHdr.rectTransform, 22f, -12f, 400f, 22f);
+            Image decayBox = CreateCardBox("ComfortDecaySection", loanPanel.transform, 0f, -566f, 0f, 92f, InvestorProTheme.BarNavy);
+            TMP_Text decayHdr = CreateText("DecayHdr", decayBox.transform, "HOME COMFORT & MOOD DECAY", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(decayHdr.rectTransform, 22f, -14f, 400f, 22f);
+            TMP_Text decaySummaryTxt = CreateText("MoodDecaySummaryText", decayBox.transform, "Daily Mood Decay: -3%/day", 18f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(decaySummaryTxt.rectTransform, 22f, -44f, 900f, 28f);
 
-            TMP_Text combMoodTxt = CreateText("CombinedMoodText", familyBox.transform, "Family Mood: 75% (Happy)", 22f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(combMoodTxt.rectTransform, 22f, -38f, 420f, 32f);
+            loanPanel.SetActive(false);
 
-            TMP_Text memberMoodsTxt = CreateText("MemberMoodsText", familyBox.transform, "Father: 75%   |   Wife: 75%   |   Daughter: 75%", 17f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(memberMoodsTxt.rectTransform, 22f, -74f, 840f, 26f);
-
-            TMP_Text decaySummaryTxt = CreateText("MoodDecaySummaryText", familyBox.transform, "Daily Decay: -3%/day", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(decaySummaryTxt.rectTransform, 22f, -104f, 840f, 24f);
-
-            var view = modal.AddComponent<HomeModalView>();
+            var view = modal.AddComponent<FamilyAndBillsModalView>();
             var so = new SerializedObject(view);
+            so.FindProperty("familyTabButton").objectReferenceValue = familyTabBtn;
+            so.FindProperty("familyTabBg").objectReferenceValue = familyTabBg;
+            so.FindProperty("familyTabLabel").objectReferenceValue = familyTabLbl;
+            so.FindProperty("loanTabButton").objectReferenceValue = loanTabBtn;
+            so.FindProperty("loanTabBg").objectReferenceValue = loanTabBg;
+            so.FindProperty("loanTabLabel").objectReferenceValue = loanTabLbl;
+            so.FindProperty("familyTabPanel").objectReferenceValue = familyPanel;
+            so.FindProperty("loanTabPanel").objectReferenceValue = loanPanel;
+            so.FindProperty("combinedMoodBadgeText").objectReferenceValue = combinedBadge;
+            so.FindProperty("fatherMoodFill").objectReferenceValue = fatherFill;
+            so.FindProperty("fatherMoodText").objectReferenceValue = fatherTxt;
+            so.FindProperty("wifeMoodFill").objectReferenceValue = wifeFill;
+            so.FindProperty("wifeMoodText").objectReferenceValue = wifeTxt;
+            so.FindProperty("daughterMoodFill").objectReferenceValue = daughterFill;
+            so.FindProperty("daughterMoodText").objectReferenceValue = daughterTxt;
+            so.FindProperty("wifeTimeButton").objectReferenceValue = wifeTimeBtn;
+            so.FindProperty("wifeTimeTitleText").objectReferenceValue = wifeTimeTitle;
+            so.FindProperty("wifeTimeDescText").objectReferenceValue = wifeTimeDesc;
+            so.FindProperty("wifeTimeStatusText").objectReferenceValue = wifeTimeStatus;
+            so.FindProperty("daughterTimeButton").objectReferenceValue = daughterTimeBtn;
+            so.FindProperty("daughterTimeTitleText").objectReferenceValue = daughterTimeTitle;
+            so.FindProperty("daughterTimeDescText").objectReferenceValue = daughterTimeDesc;
+            so.FindProperty("daughterTimeStatusText").objectReferenceValue = daughterTimeStatus;
+            so.FindProperty("eveningFamilyButton").objectReferenceValue = eveningFamilyBtn;
+            so.FindProperty("eveningFamilyTitleText").objectReferenceValue = eveningFamilyTitle;
+            so.FindProperty("eveningFamilyDescText").objectReferenceValue = eveningFamilyDesc;
+            so.FindProperty("eveningFamilyStatusText").objectReferenceValue = eveningFamilyStatus;
+            so.FindProperty("weekendOutingsLockedHint").objectReferenceValue = outingsLocked.gameObject;
+            so.FindProperty("outingParkButton").objectReferenceValue = outingParkBtn;
+            so.FindProperty("outingParkStatusText").objectReferenceValue = outingParkStatus;
+            so.FindProperty("outingMovieButton").objectReferenceValue = outingMovieBtn;
+            so.FindProperty("outingMovieStatusText").objectReferenceValue = outingMovieStatus;
+            so.FindProperty("outingMallButton").objectReferenceValue = outingMallBtn;
+            so.FindProperty("outingMallStatusText").objectReferenceValue = outingMallStatus;
+            so.FindProperty("familyFeedbackText").objectReferenceValue = famFeedback;
             so.FindProperty("loanPrincipalText").objectReferenceValue = principalTxt;
             so.FindProperty("emiRateAndDueText").objectReferenceValue = emiTxt;
             so.FindProperty("overdueEmiBanner").objectReferenceValue = overdueEmiBg.gameObject;
@@ -406,8 +569,6 @@ namespace StockSim.Editor
             so.FindProperty("overdueBillBanner").objectReferenceValue = overdueBillBg.gameObject;
             so.FindProperty("overdueBillText").objectReferenceValue = overdueBillTxt;
             so.FindProperty("payOverdueBillButton").objectReferenceValue = payOverdueBillBtn;
-            so.FindProperty("combinedMoodText").objectReferenceValue = combMoodTxt;
-            so.FindProperty("memberMoodsText").objectReferenceValue = memberMoodsTxt;
             so.FindProperty("moodDecaySummaryText").objectReferenceValue = decaySummaryTxt;
             so.FindProperty("closeButton").objectReferenceValue = closeBtn;
             so.FindProperty("backdropButton").objectReferenceValue = backdropBtn;
@@ -415,6 +576,246 @@ namespace StockSim.Editor
 
             modal.SetActive(false);
             return view;
+        }
+
+        private static void BuildMoodBarColumn(string name, Transform parent, string initialLabel, out Image fillImg, out TMP_Text labelTxt)
+        {
+            GameObject col = CreateRect(name, parent);
+            labelTxt = CreateText("Label", col.transform, initialLabel, 17f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
+            labelTxt.rectTransform.anchorMin = new Vector2(0f, 0.55f);
+            labelTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            labelTxt.rectTransform.offsetMin = Vector2.zero;
+            labelTxt.rectTransform.offsetMax = Vector2.zero;
+
+            Image track = CreateRoundedImage("Track", col.transform, InvestorProTheme.CardSlateAlt, _pillSprite);
+            track.rectTransform.anchorMin = new Vector2(0f, 0.14f);
+            track.rectTransform.anchorMax = new Vector2(1f, 0.44f);
+            track.rectTransform.offsetMin = Vector2.zero;
+            track.rectTransform.offsetMax = Vector2.zero;
+
+            fillImg = CreateRoundedImage("Fill", track.transform, InvestorProTheme.PositiveGreen, _pillSprite);
+            StretchFull(fillImg.rectTransform);
+            fillImg.type = Image.Type.Filled;
+            fillImg.fillMethod = Image.FillMethod.Horizontal;
+            fillImg.fillAmount = 0.75f;
+        }
+
+        private static void BuildFamilyActionCard(
+            string name, Transform parent, string title, string desc, string btnLabel,
+            out Button actionBtn, out TMP_Text titleTxt, out TMP_Text descTxt, out TMP_Text statusTxt)
+        {
+            Image bg = CreateRoundedImage(name, parent, InvestorProTheme.BarNavy, _cardSprite);
+            bg.gameObject.AddComponent<LayoutElement>().preferredHeight = 84f;
+
+            titleTxt = CreateText("Title", bg.transform, title, 19f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(titleTxt.rectTransform, 22f, -12f, 600f, 28f);
+
+            descTxt = CreateText("Desc", bg.transform, desc, 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(descTxt.rectTransform, 22f, -44f, 540f, 24f);
+
+            statusTxt = CreateText("Status", bg.transform, "Available", 14f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineRight);
+            statusTxt.rectTransform.anchorMin = new Vector2(0.45f, 0.5f);
+            statusTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            statusTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
+            statusTxt.rectTransform.anchoredPosition = new Vector2(-176f, 0f);
+            statusTxt.rectTransform.sizeDelta = new Vector2(0f, 44f);
+
+            actionBtn = CreateCompactButton("ActionBtn", bg.transform, btnLabel, 136f, 44f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 16f, out _, out _);
+            RectTransform abRt = actionBtn.GetComponent<RectTransform>();
+            abRt.anchorMin = new Vector2(1f, 0.5f);
+            abRt.anchorMax = new Vector2(1f, 0.5f);
+            abRt.pivot = new Vector2(1f, 0.5f);
+            abRt.anchoredPosition = new Vector2(-20f, 0f);
+            abRt.sizeDelta = new Vector2(136f, 44f);
+        }
+
+        private static void BuildOutingTierCard(
+            string name, Transform parent, string title, string price, string boosts,
+            out Button goBtn, out TMP_Text statusTxt)
+        {
+            Image bg = CreateRoundedImage(name, parent, InvestorProTheme.BarNavy, _cardSprite);
+            Image border = CreateRoundedImage("Border", bg.transform, InvestorProTheme.BorderSubtle, _borderedCardSprite);
+            StretchFull(border.rectTransform);
+            border.raycastTarget = false;
+
+            TMP_Text t = CreateText("Title", bg.transform, title, 17f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 13f;
+            t.fontSizeMax = 17f;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            SetTopLeftRect(t.rectTransform, 18f, -14f, 212f, 26f);
+
+            TMP_Text p = CreateText("Price", bg.transform, price, 20f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineRight);
+            p.rectTransform.anchorMin = new Vector2(0.65f, 1f);
+            p.rectTransform.anchorMax = new Vector2(1f, 1f);
+            p.rectTransform.pivot = new Vector2(1f, 1f);
+            p.rectTransform.anchoredPosition = new Vector2(-18f, -14f);
+            p.rectTransform.sizeDelta = new Vector2(0f, 26f);
+
+            TMP_Text b = CreateText("Boosts", bg.transform, boosts, 14f, FontStyles.Normal, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(b.rectTransform, 18f, -48f, 280f, 28f);
+
+            statusTxt = CreateText("Status", bg.transform, "Sat/Sun Only", 13f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(statusTxt.rectTransform, 18f, -84f, 260f, 22f);
+
+            goBtn = CreateCompactButton("OutingBtn", bg.transform, "Go Out", 140f, 38f, InvestorProTheme.BuyGreenBg, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            RectTransform rt = goBtn.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 14f);
+            rt.sizeDelta = new Vector2(-36f, 38f);
+        }
+
+        private static WeekendOutingModalView BuildWeekendOutingModal(Transform parent)
+        {
+            GameObject modal = CreateModalShell("WeekendOutingModalPanel", parent, new Vector2(780f, 640f), out Image card, out Button backdropBtn);
+            AddTopAccent(card.transform, InvestorProTheme.PositiveGreen);
+
+            TMP_Text badge = CreateText("Badge", card.transform, "WEEKEND MEMORY", 14f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(badge.rectTransform, 32f, -20f, 260f, 22f);
+
+            TMP_Text title = CreateText("Title", card.transform, "Park & Ice Cream", 30f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(title.rectTransform, 32f, -44f, 710f, 40f);
+
+            Image photoFrame = CreateRoundedImage("PhotoFrame", card.transform, InvestorProTheme.BarNavy, _cardSprite);
+            RectTransform pfRt = photoFrame.rectTransform;
+            pfRt.anchorMin = new Vector2(0.5f, 1f);
+            pfRt.anchorMax = new Vector2(0.5f, 1f);
+            pfRt.pivot = new Vector2(0.5f, 1f);
+            pfRt.anchoredPosition = new Vector2(0f, -96f);
+            pfRt.sizeDelta = new Vector2(716f, 310f);
+
+            Image photoImg = CreateRoundedImage("PhotoImage", photoFrame.transform, Color.white, null);
+            StretchPadding(photoImg.rectTransform, 6f, 6f);
+            photoImg.preserveAspect = false;
+
+            TMP_Text caption = CreateText("Caption", card.transform, "Sunny afternoon at the park", 21f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.Center);
+            SetTopLeftRect(caption.rectTransform, 32f, -422f, 716f, 30f);
+
+            TMP_Text summary = CreateText("Summary", card.transform, "The whole family laughed and enjoyed cones under the trees.", 16f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.Center);
+            SetTopLeftRect(summary.rectTransform, 32f, -456f, 716f, 38f);
+
+            TMP_Text deltas = CreateText("MoodDeltas", card.transform, "Father +8   |   Wife +10   |   Daughter +12", 20f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.Center);
+            SetTopLeftRect(deltas.rectTransform, 32f, -502f, 716f, 30f);
+
+            TMP_Text costTxt = CreateText("CostText", card.transform, "Spent: -$40.00  |  Full Day -> Tomorrow 6:00 AM", 15f, FontStyles.Normal, InvestorProTheme.WarningAmber, TextAlignmentOptions.Center);
+            SetTopLeftRect(costTxt.rectTransform, 32f, -536f, 716f, 24f);
+
+            Button contBtn = CreateCompactButton("ContinueBtn", card.transform, "Continue", 260f, 48f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 19f, out _, out _);
+            RectTransform cbRt = contBtn.GetComponent<RectTransform>();
+            cbRt.anchorMin = new Vector2(0.5f, 0f);
+            cbRt.anchorMax = new Vector2(0.5f, 0f);
+            cbRt.pivot = new Vector2(0.5f, 0f);
+            cbRt.anchoredPosition = new Vector2(0f, 24f);
+            cbRt.sizeDelta = new Vector2(260f, 48f);
+
+            var view = modal.AddComponent<WeekendOutingModalView>();
+            var so = new SerializedObject(view);
+            so.FindProperty("badgeText").objectReferenceValue = badge;
+            so.FindProperty("titleText").objectReferenceValue = title;
+            so.FindProperty("photoImage").objectReferenceValue = photoImg;
+            so.FindProperty("captionText").objectReferenceValue = caption;
+            so.FindProperty("summaryText").objectReferenceValue = summary;
+            so.FindProperty("costText").objectReferenceValue = costTxt;
+            so.FindProperty("moodDeltasText").objectReferenceValue = deltas;
+            so.FindProperty("continueButton").objectReferenceValue = contBtn;
+            so.FindProperty("backdropButton").objectReferenceValue = backdropBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            modal.SetActive(false);
+            return view;
+        }
+
+        private static OutingPhotoCatalog CreateOrUpdateOutingPhotoCatalog()
+        {
+            EnsureFolder(OutingsSpritesFolder);
+            EnsureFolder("Assets/Data Sets/Other");
+
+            OutingPhotoCatalog catalog = AssetDatabase.LoadAssetAtPath<OutingPhotoCatalog>(OutingCatalogAssetPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<OutingPhotoCatalog>();
+                AssetDatabase.CreateAsset(catalog, OutingCatalogAssetPath);
+            }
+
+            catalog.SetTierEntries(WeekendOutingTier.ParkAndIceCream, new System.Collections.Generic.List<OutingPhotoEntry>
+            {
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Park_1.png", new Color(0.28f, 0.68f, 0.90f), new Color(0.22f, 0.56f, 0.30f), new Color(1.00f, 0.88f, 0.42f)), "Afternoon Walk by the Pond", "Sunny breeze, ice cream cones, and ducks splashing near the bridge."),
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Park_2.png", new Color(0.45f, 0.78f, 0.95f), new Color(0.26f, 0.62f, 0.34f), new Color(0.98f, 0.72f, 0.55f)), "Playground Laughter", "Your daughter cheered from the swings while you shared vanilla scoops."),
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Park_3.png", new Color(0.95f, 0.66f, 0.44f), new Color(0.20f, 0.46f, 0.28f), new Color(1.00f, 0.92f, 0.62f)), "Golden Hour Bench", "Watched the sunset fade over the oak trees together before heading home.")
+            });
+
+            catalog.SetTierEntries(WeekendOutingTier.MovieAndDinner, new System.Collections.Generic.List<OutingPhotoEntry>
+            {
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Movie_1.png", new Color(0.14f, 0.18f, 0.36f), new Color(0.32f, 0.18f, 0.28f), new Color(0.96f, 0.78f, 0.32f)), "Evening Matinee & Popcorn", "Cozy theater seats and a heartwarming family adventure on the big screen."),
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Movie_2.png", new Color(0.18f, 0.22f, 0.42f), new Color(0.42f, 0.22f, 0.20f), new Color(0.98f, 0.64f, 0.34f)), "Corner Diner Booth", "Warm pasta, milkshakes, and everyone talking about their favorite scene."),
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Movie_3.png", new Color(0.12f, 0.14f, 0.28f), new Color(0.22f, 0.26f, 0.44f), new Color(0.48f, 0.84f, 0.98f)), "City Lights Stroll", "Walked past glowing storefront windows after a relaxing dinner.")
+            });
+
+            catalog.SetTierEntries(WeekendOutingTier.ShoppingMallAndTreat, new System.Collections.Generic.List<OutingPhotoEntry>
+            {
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Mall_1.png", new Color(0.68f, 0.56f, 0.78f), new Color(0.26f, 0.28f, 0.40f), new Color(0.98f, 0.86f, 0.52f)), "Weekend Atrium Trip", "Bright skylights, boutique displays, and bags of cozy essentials."),
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Mall_2.png", new Color(0.84f, 0.58f, 0.68f), new Color(0.34f, 0.24f, 0.36f), new Color(1.00f, 0.90f, 0.72f)), "Bakery & Treats Stop", "Picked up warm pastries and hot cocoa after finishing the shopping list."),
+                new OutingPhotoEntry(CreateOutingSprite("Outing_Mall_3.png", new Color(0.44f, 0.62f, 0.84f), new Color(0.28f, 0.32f, 0.46f), new Color(0.96f, 0.74f, 0.42f)), "Toy Aisle Surprise", "Your daughter picked out a colorful storybook while your wife smiled nearby.")
+            });
+
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            return catalog;
+        }
+
+        private static Sprite CreateOutingSprite(string fileName, Color topSky, Color bottomGround, Color accentSun)
+        {
+            string path = OutingsSpritesFolder + "/" + fileName;
+            const int w = 512;
+            const int h = 224;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Vector2 sunPos = new Vector2(w * 0.74f, h * 0.66f);
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    Color baseCol = ny > 0.34f
+                        ? Color.Lerp(Color.Lerp(topSky, accentSun, 0.22f), topSky, Mathf.Clamp01((ny - 0.34f) / 0.66f))
+                        : Color.Lerp(bottomGround * 0.82f, bottomGround, ny / 0.34f);
+
+                    float hill = 0.34f + Mathf.Sin(nx * 5.2f) * 0.05f + Mathf.Cos(nx * 9.1f) * 0.02f;
+                    if (ny <= hill)
+                    {
+                        baseCol = Color.Lerp(bottomGround * 0.75f, bottomGround * 1.1f, Mathf.Clamp01(ny / hill));
+                    }
+                    else
+                    {
+                        float dist = Vector2.Distance(new Vector2(x, y), sunPos);
+                        if (dist < 42f)
+                        {
+                            float glow = Mathf.Clamp01(1f - dist / 42f);
+                            baseCol = Color.Lerp(baseCol, accentSun, glow * glow * 0.9f);
+                        }
+                    }
+
+                    tex.SetPixel(x, y, baseCol);
+                }
+            }
+            tex.Apply();
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         private static ShopModalView BuildShopModal(Transform parent)
@@ -854,6 +1255,29 @@ namespace StockSim.Editor
             ReplaceOrUpdateNpc(scene, "Wife_Placeholder", "NPC_Wife", wifePrefab, new Vector3(-0.80f, 0.10f, 2.20f), uiCoord, sessionCtrl);
             ReplaceOrUpdateNpc(scene, "Daughter_Placeholder", "NPC_Daughter", daughterPrefab, new Vector3(2.40f, 0.10f, -1.60f), uiCoord, sessionCtrl);
 
+            // Wire reusable FamilyCutsceneRig (decoupled anchors for future 1BHK & .fbx swap)
+            GameObject wifeObj = FindGameObjectInScene(scene, "NPC_Wife");
+            PlayerFpsController fpsCtrl = FindInScene<PlayerFpsController>(scene);
+            FamilyTimeCutsceneController cutsceneCtrl = SetupFamilyCutsceneRig(scene, wifeObj, fpsCtrl);
+
+            if (uiCoord != null)
+            {
+                var uSo = new SerializedObject(uiCoord);
+                uSo.FindProperty("familyCutsceneController").objectReferenceValue = cutsceneCtrl;
+                uSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(uiCoord);
+            }
+
+            WifeVoiceCuePlayer voicePlayer = FindInScene<WifeVoiceCuePlayer>(scene);
+            if (voicePlayer != null)
+            {
+                var vSo = new SerializedObject(voicePlayer);
+                vSo.FindProperty("sessionController").objectReferenceValue = sessionCtrl;
+                vSo.FindProperty("hudController").objectReferenceValue = hudCtrl;
+                vSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(voicePlayer);
+            }
+
             foreach (GameObject rootObj in scene.GetRootGameObjects())
             {
                 SanitizeTmpHierarchy(rootObj, _font);
@@ -861,6 +1285,56 @@ namespace StockSim.Editor
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+        }
+
+        private static FamilyTimeCutsceneController SetupFamilyCutsceneRig(Scene scene, GameObject npcWife, PlayerFpsController fpsCtrl)
+        {
+            GameObject oldRig = FindGameObjectInScene(scene, "FamilyCutsceneRig");
+            if (oldRig != null) Object.DestroyImmediate(oldRig);
+
+            var rig = new GameObject("FamilyCutsceneRig");
+
+            var sitFather = new GameObject("SitAnchor_Father");
+            sitFather.transform.SetParent(rig.transform, false);
+            sitFather.transform.position = new Vector3(-0.35f, 0.10f, 1.55f);
+            sitFather.transform.rotation = Quaternion.Euler(0f, -110f, 0f);
+
+            var sitWife = new GameObject("SitAnchor_Wife");
+            sitWife.transform.SetParent(rig.transform, false);
+            sitWife.transform.position = new Vector3(-1.05f, 0.10f, 1.55f);
+            sitWife.transform.rotation = Quaternion.Euler(0f, 110f, 0f);
+
+            GameObject fatherPlaceholder = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            fatherPlaceholder.name = "FatherSitPlaceholder";
+            Object.DestroyImmediate(fatherPlaceholder.GetComponent<Collider>());
+            fatherPlaceholder.transform.SetParent(rig.transform, false);
+            fatherPlaceholder.transform.position = sitFather.transform.position + new Vector3(0f, 0.65f, 0f);
+            fatherPlaceholder.transform.localScale = new Vector3(0.55f, 0.65f, 0.55f);
+            fatherPlaceholder.SetActive(false);
+
+            var camStart = new GameObject("FamilyTimeCameraStart");
+            camStart.transform.SetParent(rig.transform, false);
+            camStart.transform.position = new Vector3(-0.70f, 1.35f, 0.05f);
+            camStart.transform.LookAt(new Vector3(-0.70f, 1.00f, 1.55f));
+
+            var camEnd = new GameObject("FamilyTimeCameraEnd");
+            camEnd.transform.SetParent(rig.transform, false);
+            camEnd.transform.position = new Vector3(-0.70f, 1.75f, -1.25f);
+            camEnd.transform.LookAt(new Vector3(-0.70f, 0.95f, 1.55f));
+
+            var ctrl = rig.AddComponent<FamilyTimeCutsceneController>();
+            var so = new SerializedObject(ctrl);
+            so.FindProperty("sitAnchorFather").objectReferenceValue = sitFather.transform;
+            so.FindProperty("sitAnchorWife").objectReferenceValue = sitWife.transform;
+            so.FindProperty("fatherSitPlaceholder").objectReferenceValue = fatherPlaceholder;
+            so.FindProperty("familyTimeCameraStart").objectReferenceValue = camStart.transform;
+            so.FindProperty("familyTimeCameraEnd").objectReferenceValue = camEnd.transform;
+            so.FindProperty("npcWifeRoot").objectReferenceValue = npcWife;
+            so.FindProperty("fpsController").objectReferenceValue = fpsCtrl;
+            so.FindProperty("cameraZoomDuration").floatValue = 2.5f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(ctrl);
+            return ctrl;
         }
 
         private static void SanitizeTmpHierarchy(GameObject root, TMP_FontAsset safeFont)

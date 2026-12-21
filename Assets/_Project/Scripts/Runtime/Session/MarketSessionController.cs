@@ -89,6 +89,9 @@ namespace StockSim.Runtime.Session
         public event Action<int> OnHourlyUpdated;
         public event Action<NewsApplicationResult> OnMorningNewsPublished;
         public event Action<NewsApplicationResult, double> OnBreakingNewsPublished;
+        public event Action<ActiveSpikeAndFadeTip> OnWifeTipTriggered;
+        public event Action<int> OnEveningFamilyTimeCompleted;
+        public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
         public event Action OnPortfolioOrCashChanged;
         public event Action<double, bool> OnSpeedOrPauseChanged;
         public event Action<string> OnCompanySelected;
@@ -517,6 +520,64 @@ namespace StockSim.Runtime.Session
             return result;
         }
 
+        public HouseholdActionResult SpendTimeWithWife()
+        {
+            if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
+            HouseholdActionResult result = ClockController.SpendTimeWithWife();
+            OnPricesUpdated?.Invoke();
+            if (result.Success)
+            {
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+                RestartPricingLoop();
+            }
+            return result;
+        }
+
+        public HouseholdActionResult PlayWithDaughter()
+        {
+            if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
+            HouseholdActionResult result = ClockController.PlayWithDaughter();
+            OnPricesUpdated?.Invoke();
+            if (result.Success)
+            {
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+                RestartPricingLoop();
+            }
+            return result;
+        }
+
+        public HouseholdActionResult BookEveningFamilyTime(out bool rolledOverImmediately)
+        {
+            rolledOverImmediately = false;
+            if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
+            HouseholdActionResult result = ClockController.BookEveningFamilyTime(out rolledOverImmediately);
+            OnPricesUpdated?.Invoke();
+            if (result.Success)
+            {
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+                RestartPricingLoop();
+            }
+            return result;
+        }
+
+        public WeekendOutingResult TakeWeekendOuting(WeekendOutingTier tier, int photoPoolCount = 3, bool rolloverImmediately = true)
+        {
+            if (_session == null) return new WeekendOutingResult(false, "Session not initialized.", tier);
+            WeekendOutingResult result = ClockController.TakeWeekendOuting(tier, photoPoolCount, rolloverImmediately);
+            OnPricesUpdated?.Invoke();
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+                RestartPricingLoop();
+            }
+            return result;
+        }
+
         public IReadOnlyList<ShopItemDefinition> GetShopCatalog()
         {
             return _session != null ? _session.Survival.Catalog : Array.Empty<ShopItemDefinition>();
@@ -731,6 +792,9 @@ namespace StockSim.Runtime.Session
             if (_session == null) return;
             _session.OnMorningNewsPublished += HandleMorningNews;
             _session.OnBreakingNewsPublished += HandleBreakingNews;
+            _session.OnWifeTipTriggered += HandleWifeTipTriggered;
+            _session.OnEveningFamilyTimeCompleted += HandleEveningFamilyTimeCompleted;
+            _session.OnWeekendOutingCompleted += HandleWeekendOutingCompleted;
             _session.OnMarketOpened += HandleMarketOpened;
             _session.OnMarketClosed += HandleMarketClosed;
             _session.OnDayRolledOver += HandleDayRolledOver;
@@ -751,6 +815,9 @@ namespace StockSim.Runtime.Session
             if (_session == null) return;
             _session.OnMorningNewsPublished -= HandleMorningNews;
             _session.OnBreakingNewsPublished -= HandleBreakingNews;
+            _session.OnWifeTipTriggered -= HandleWifeTipTriggered;
+            _session.OnEveningFamilyTimeCompleted -= HandleEveningFamilyTimeCompleted;
+            _session.OnWeekendOutingCompleted -= HandleWeekendOutingCompleted;
             _session.OnMarketOpened -= HandleMarketOpened;
             _session.OnMarketClosed -= HandleMarketClosed;
             _session.OnDayRolledOver -= HandleDayRolledOver;
@@ -780,6 +847,25 @@ namespace StockSim.Runtime.Session
             CurrentBreakingNewsTriggerSeconds = _session != null ? _session.Clock.InGameSeconds : -1.0d;
             OnBreakingNewsPublished?.Invoke(result, CurrentBreakingNewsTriggerSeconds);
             OnPricesUpdated?.Invoke();
+        }
+
+        private void HandleWifeTipTriggered(ActiveSpikeAndFadeTip tip)
+        {
+            OnWifeTipTriggered?.Invoke(tip);
+            OnPricesUpdated?.Invoke();
+        }
+
+        private void HandleEveningFamilyTimeCompleted(int boost)
+        {
+            OnEveningFamilyTimeCompleted?.Invoke(boost);
+            OnFamilyMoodChanged?.Invoke();
+        }
+
+        private void HandleWeekendOutingCompleted(WeekendOutingResult result)
+        {
+            OnWeekendOutingCompleted?.Invoke(result);
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
         }
 
         private void HandleMarketOpened()
