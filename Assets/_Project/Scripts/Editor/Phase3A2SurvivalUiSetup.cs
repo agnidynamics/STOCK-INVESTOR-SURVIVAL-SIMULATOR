@@ -27,12 +27,11 @@ namespace StockSim.Editor
         private const string WifePrefabPath = "Assets/_Project/Prefabs/Characters/NPC_Wife.prefab";
         private const string DaughterPrefabPath = "Assets/_Project/Prefabs/Characters/NPC_Daughter.prefab";
         private const string SampleScenePath = "Assets/Scenes/SampleScene.unity";
-        private const string TmpFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
 
         private static Sprite _cardSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Card_Rounded.png");
         private static Sprite _pillSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Pill_Rounded.png");
         private static Sprite _borderedCardSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Border_Rounded.png");
-        private static TMP_FontAsset _font => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpFontPath);
+        private static TMP_FontAsset _font => InvestorProUiBuilder.EnsurePrebakedUiFont();
 
         [MenuItem("StockSim/Phase 3A-2/Setup Survival Modals, NPCs & SampleScene")]
         public static void SetupAll()
@@ -131,6 +130,45 @@ namespace StockSim.Editor
                 so.FindProperty("sleepFadeOverlay").objectReferenceValue = fadeOverlay;
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                PlayerHudController hudCtrl = root.GetComponent<PlayerHudController>();
+                Transform hudBar = root.transform.Find("BottomHudBar");
+                if (hudCtrl != null && hudBar != null)
+                {
+                    var hudSo = new SerializedObject(hudCtrl);
+                    Transform divTr = hudBar.Find("NavDivider");
+                    Transform homeTr = hudBar.Find("HomeNavButton");
+                    Transform shopTr = hudBar.Find("ShopNavButton");
+                    Transform sleepTr = hudBar.Find("SleepNavButton");
+
+                    TMP_Text hLbl = homeTr != null ? homeTr.GetComponentInChildren<TMP_Text>(true) : null;
+                    TMP_Text shLbl = shopTr != null ? shopTr.GetComponentInChildren<TMP_Text>(true) : null;
+                    TMP_Text slLbl = sleepTr != null ? sleepTr.GetComponentInChildren<TMP_Text>(true) : null;
+
+                    if (hLbl != null) hLbl.text = "Home [H]";
+                    if (shLbl != null) shLbl.text = "Shop [B]";
+                    if (slLbl != null) slLbl.text = "Sleep [L]";
+
+                    hudSo.FindProperty("navDivider").objectReferenceValue = divTr != null ? divTr.gameObject : null;
+                    hudSo.FindProperty("homeLabel").objectReferenceValue = hLbl;
+                    hudSo.FindProperty("shopLabel").objectReferenceValue = shLbl;
+                    hudSo.FindProperty("sleepLabel").objectReferenceValue = slLbl;
+                    hudSo.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                InteractionOptionsBarView optBar = root.GetComponentInChildren<InteractionOptionsBarView>(true);
+                if (optBar != null)
+                {
+                    var optSo = new SerializedObject(optBar);
+                    SerializedProperty fontProp = optSo.FindProperty("buttonFont");
+                    if (fontProp != null)
+                    {
+                        fontProp.objectReferenceValue = _font;
+                        optSo.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                }
+
+                SanitizeTmpHierarchy(root, _font);
+
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerHudPrefabPath);
             }
             finally
@@ -141,21 +179,24 @@ namespace StockSim.Editor
 
         private static SleepModalView BuildSleepModal(Transform parent)
         {
-            GameObject modal = CreateModalShell("SleepModalPanel", parent, new Vector2(760f, 480f), out Image card, out Button backdropBtn);
+            GameObject modal = CreateModalShell("SleepModalPanel", parent, new Vector2(760f, 500f), out Image card, out Button backdropBtn);
             AddTopAccent(card.transform, InvestorProTheme.AccentCyanBright);
 
-            TMP_Text title = CreateText("Title", card.transform, "SLEEP / END DAY", 28f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(title.rectTransform, 32f, -24f, 640f, 38f);
+            TMP_Text title = CreateText("Title", card.transform, "SLEEP", 16f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(title.rectTransform, 32f, -18f, 300f, 22f);
 
-            TMP_Text datesTxt = CreateText("TransitionDates", card.transform, "Mon, Jun 02 (6:00 AM)   ->   Tue, Jun 03, 6:00 AM", 20f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(datesTxt.rectTransform, 32f, -74f, 696f, 32f);
+            TMP_Text promptTxt = CreateText("PromptQuestion", card.transform, "Do you want to sleep till tomorrow 6am?", 26f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(promptTxt.rectTransform, 32f, -44f, 696f, 38f);
+
+            TMP_Text datesTxt = CreateText("TransitionDates", card.transform, "Mon, Jun 02 (4:00 PM)   ->   Tue, Jun 03, 6:00 AM", 18f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(datesTxt.rectTransform, 32f, -88f, 696f, 28f);
 
             GameObject stack = CreateRect("ContentStack", card.transform);
             RectTransform stRt = stack.GetComponent<RectTransform>();
             stRt.anchorMin = new Vector2(0f, 0f);
             stRt.anchorMax = new Vector2(1f, 1f);
             stRt.offsetMin = new Vector2(32f, 96f);
-            stRt.offsetMax = new Vector2(-32f, -120f);
+            stRt.offsetMax = new Vector2(-32f, -128f);
             var stVlg = stack.AddComponent<VerticalLayoutGroup>();
             stVlg.spacing = 12f;
             stVlg.childControlWidth = true;
@@ -164,28 +205,29 @@ namespace StockSim.Editor
             stVlg.childForceExpandHeight = false;
 
             Image decayBox = CreateRoundedImage("MoodDecayBox", stack.transform, InvestorProTheme.BarNavy, _cardSprite);
-            decayBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
+            decayBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
             TMP_Text decayTxt = CreateText("DecayText", decayBox.transform, "Overnight Family Mood Decay: -3% per person", 18f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
             StretchPadding(decayTxt.rectTransform, 20f, 0f);
 
             Image milestoneBox = CreateRoundedImage("MilestoneBanner", stack.transform, InvestorProTheme.BadgeSteadyBg, _cardSprite);
-            milestoneBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 88f;
+            milestoneBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 86f;
             TMP_Text milestoneTxt = CreateText("MilestoneText", milestoneBox.transform, "Tomorrow Milestone", 17f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineLeft);
             StretchPadding(milestoneTxt.rectTransform, 20f, 8f);
 
             Image warningBox = CreateRoundedImage("WarningBanner", stack.transform, InvestorProTheme.CardSlateAlt, _cardSprite);
-            warningBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 68f;
+            warningBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
             TMP_Text warningTxt = CreateText("WarningText", warningBox.transform, "Market status note", 16f, FontStyles.Normal, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineLeft);
             StretchPadding(warningTxt.rectTransform, 20f, 6f);
 
-            Button cancelBtn = CreateCompactButton("CancelBtn", card.transform, "Cancel", 210f, 52f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 19f, out _, out _);
-            SetBottomLeftRect(cancelBtn.GetComponent<RectTransform>(), 32f, 28f, 210f, 52f);
+            Button cancelBtn = CreateCompactButton("CancelBtn", card.transform, "No", 240f, 52f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 20f, out _, out TMP_Text cancelLbl);
+            SetBottomLeftRect(cancelBtn.GetComponent<RectTransform>(), 32f, 28f, 240f, 52f);
 
-            Button confirmBtn = CreateCompactButton("ConfirmSleepBtn", card.transform, "Confirm Sleep", 460f, 52f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 20f, out _, out _);
-            SetBottomRightRect(confirmBtn.GetComponent<RectTransform>(), -32f, 28f, 460f, 52f);
+            Button confirmBtn = CreateCompactButton("ConfirmSleepBtn", card.transform, "Yes", 430f, 52f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 20f, out _, out TMP_Text confirmLbl);
+            SetBottomRightRect(confirmBtn.GetComponent<RectTransform>(), -32f, 28f, 430f, 52f);
 
             var view = modal.AddComponent<SleepModalView>();
             var so = new SerializedObject(view);
+            so.FindProperty("promptQuestionText").objectReferenceValue = promptTxt;
             so.FindProperty("transitionDatesText").objectReferenceValue = datesTxt;
             so.FindProperty("moodDecayPreviewText").objectReferenceValue = decayTxt;
             so.FindProperty("milestoneBanner").objectReferenceValue = milestoneBox.gameObject;
@@ -193,7 +235,9 @@ namespace StockSim.Editor
             so.FindProperty("warningBanner").objectReferenceValue = warningBox.gameObject;
             so.FindProperty("warningBannerText").objectReferenceValue = warningTxt;
             so.FindProperty("confirmSleepButton").objectReferenceValue = confirmBtn;
+            so.FindProperty("confirmSleepLabel").objectReferenceValue = confirmLbl;
             so.FindProperty("cancelButton").objectReferenceValue = cancelBtn;
+            so.FindProperty("cancelLabel").objectReferenceValue = cancelLbl;
             so.FindProperty("backdropButton").objectReferenceValue = backdropBtn;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -765,6 +809,19 @@ namespace StockSim.Editor
             Scene scene = EditorSceneManager.OpenScene(SampleScenePath, OpenSceneMode.Single);
 
             MarketSessionController sessionCtrl = FindInScene<MarketSessionController>(scene);
+            if (sessionCtrl != null)
+            {
+                SimulationClockController clockCtrl = sessionCtrl.GetComponent<SimulationClockController>();
+                if (clockCtrl == null)
+                {
+                    clockCtrl = sessionCtrl.gameObject.AddComponent<SimulationClockController>();
+                }
+                var mscSo = new SerializedObject(sessionCtrl);
+                mscSo.FindProperty("clockController").objectReferenceValue = clockCtrl;
+                mscSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(clockCtrl);
+                EditorUtility.SetDirty(sessionCtrl);
+            }
             PlayerInteractionCoordinator coordinator = FindInScene<PlayerInteractionCoordinator>(scene);
             PlayerHudController hudCtrl = FindInScene<PlayerHudController>(scene);
             UpgradePanelView upgradePanel = FindInScene<UpgradePanelView>(scene);
@@ -797,8 +854,67 @@ namespace StockSim.Editor
             ReplaceOrUpdateNpc(scene, "Wife_Placeholder", "NPC_Wife", wifePrefab, new Vector3(-0.80f, 0.10f, 2.20f), uiCoord, sessionCtrl);
             ReplaceOrUpdateNpc(scene, "Daughter_Placeholder", "NPC_Daughter", daughterPrefab, new Vector3(2.40f, 0.10f, -1.60f), uiCoord, sessionCtrl);
 
+            foreach (GameObject rootObj in scene.GetRootGameObjects())
+            {
+                SanitizeTmpHierarchy(rootObj, _font);
+            }
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+        }
+
+        private static void SanitizeTmpHierarchy(GameObject root, TMP_FontAsset safeFont)
+        {
+            if (root == null || safeFont == null) return;
+
+            TMP_SubMeshUI[] subs = root.GetComponentsInChildren<TMP_SubMeshUI>(true);
+            for (int i = 0; i < subs.Length; i++)
+            {
+                if (subs[i] != null)
+                {
+                    Object.DestroyImmediate(subs[i].gameObject);
+                }
+            }
+
+            TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                TMP_Text t = texts[i];
+                if (t == null) continue;
+
+                t.font = safeFont;
+                if (safeFont.material != null)
+                {
+                    t.fontSharedMaterial = safeFont.material;
+                }
+
+                if (!string.IsNullOrEmpty(t.text))
+                {
+                    string cleaned = t.text
+                        .Replace("\u2022", "|")
+                        .Replace("\u2192", "->")
+                        .Replace("\u2014", "-")
+                        .Replace("\u2013", "-")
+                        .Replace("\u2713", "OK")
+                        .Replace("\u2715", "X")
+                        .Replace("\u26A0", "!");
+                    if (!string.Equals(cleaned, t.text, System.StringComparison.Ordinal))
+                    {
+                        t.text = cleaned;
+                    }
+                }
+                EditorUtility.SetDirty(t);
+            }
+
+            TMP_InputField[] inputs = root.GetComponentsInChildren<TMP_InputField>(true);
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                if (inputs[i] != null)
+                {
+                    inputs[i].fontAsset = safeFont;
+                    EditorUtility.SetDirty(inputs[i]);
+                }
+            }
         }
 
         private static void ReplaceOrUpdateNpc(

@@ -26,6 +26,7 @@ namespace StockSim.Runtime.Household
         [SerializeField] private float hiddenSlideOffsetY = -140f;
 
         private CanvasGroup _bottomHudCanvasGroup;
+        private SimulationClockController _clockController;
         private float _shownAnchoredY;
         private float _visibility = 1f;
         private float _targetVisibility = 1f;
@@ -81,6 +82,7 @@ namespace StockSim.Runtime.Household
             {
                 sessionController = FindAnyObjectByType<MarketSessionController>();
             }
+            _clockController = sessionController != null ? sessionController.ClockController : FindAnyObjectByType<SimulationClockController>();
 
             if (interactionCoordinator == null)
             {
@@ -148,6 +150,17 @@ namespace StockSim.Runtime.Household
             string dateStr = sessionController.Session.Clock.CurrentDate.ToString("ddd, MMM dd", CultureInfo.InvariantCulture);
             string timeStr = sessionController.GetFormattedTime();
             hudController.SetDateTime(dateStr, timeStr);
+            SyncAfterHoursButtonVisibility();
+        }
+
+        public void SyncAfterHoursButtonVisibility()
+        {
+            if (sessionController == null || !sessionController.IsInitialized || hudController == null)
+            {
+                return;
+            }
+
+            hudController.SetAfterHoursButtonsVisible(sessionController.AreAfterHoursActionsAvailable);
         }
 
         public void SyncFinances()
@@ -171,13 +184,21 @@ namespace StockSim.Runtime.Household
             if (sessionController != null)
             {
                 sessionController.OnSessionInitialized += SyncAll;
-                sessionController.OnClockUpdated += SyncDateTime;
                 sessionController.OnPortfolioOrCashChanged += SyncFinances;
                 sessionController.OnFamilyMoodChanged += SyncMoods;
                 sessionController.OnSleepRolloverCompleted += HandleSleepRolloverCompleted;
                 sessionController.OnBillProcessed += HandleBillOrEmiUpdated;
                 sessionController.OnEmiProcessed += HandleEmiUpdated;
                 sessionController.OnShopItemPurchased += HandleShopItemPurchased;
+            }
+
+            if (_clockController != null)
+            {
+                _clockController.OnClockUpdated += SyncDateTime;
+            }
+            else if (sessionController != null)
+            {
+                sessionController.OnClockUpdated += SyncDateTime;
             }
 
             if (interactionCoordinator != null)
@@ -205,6 +226,11 @@ namespace StockSim.Runtime.Household
                 sessionController.OnBillProcessed -= HandleBillOrEmiUpdated;
                 sessionController.OnEmiProcessed -= HandleEmiUpdated;
                 sessionController.OnShopItemPurchased -= HandleShopItemPurchased;
+            }
+
+            if (_clockController != null)
+            {
+                _clockController.OnClockUpdated -= SyncDateTime;
             }
 
             if (interactionCoordinator != null)

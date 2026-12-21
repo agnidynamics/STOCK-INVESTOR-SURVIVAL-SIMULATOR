@@ -29,12 +29,16 @@ namespace SISS.UI.HUD
         [SerializeField] private FamilyMoodPopupView moodPopupView;
 
         [Header("Navigation Buttons")]
+        [SerializeField] private GameObject navDivider;
         [SerializeField] private UnityEngine.UI.Button homeButton;
         [SerializeField] private UnityEngine.UI.Button shopButton;
         [SerializeField] private UnityEngine.UI.Button sleepButton;
         [SerializeField] private UnityEngine.UI.Image homeBackground;
         [SerializeField] private UnityEngine.UI.Image shopBackground;
         [SerializeField] private UnityEngine.UI.Image sleepBackground;
+        [SerializeField] private TMP_Text homeLabel;
+        [SerializeField] private TMP_Text shopLabel;
+        [SerializeField] private TMP_Text sleepLabel;
 
         [Header("Button Sprites")]
         [SerializeField] private Sprite normalPillSprite;
@@ -54,11 +58,63 @@ namespace SISS.UI.HUD
         public event Action<bool> OnMoodPanelToggled;
 
         public HudNavTab ActiveTab { get; private set; } = HudNavTab.Home;
+        public bool AreAfterHoursButtonsVisible { get; private set; } = true;
 
         private void Awake()
         {
+            ResolveNavReferences();
+            ApplyShortcutButtonLabels();
             WireButtons();
             ApplyActiveNavVisuals(ActiveTab);
+        }
+
+        private void ResolveNavReferences()
+        {
+            Transform bar = homeButton != null ? homeButton.transform.parent : transform.Find("BottomHudBar");
+            if (navDivider == null && bar != null)
+            {
+                Transform divTr = bar.Find("NavDivider");
+                if (divTr != null) navDivider = divTr.gameObject;
+            }
+
+            if (homeLabel == null && homeButton != null) homeLabel = homeButton.GetComponentInChildren<TMP_Text>(true);
+            if (shopLabel == null && shopButton != null) shopLabel = shopButton.GetComponentInChildren<TMP_Text>(true);
+            if (sleepLabel == null && sleepButton != null) sleepLabel = sleepButton.GetComponentInChildren<TMP_Text>(true);
+        }
+
+        public void ApplyShortcutButtonLabels()
+        {
+            if (homeLabel != null) homeLabel.text = "Home [H]";
+            if (shopLabel != null) shopLabel.text = "Shop [B]";
+            if (sleepLabel != null) sleepLabel.text = "Sleep [L]";
+        }
+
+        public void SetAfterHoursButtonsVisible(bool visible)
+        {
+            ResolveNavReferences();
+            AreAfterHoursButtonsVisible = visible;
+
+            if (navDivider != null && navDivider.activeSelf != visible)
+            {
+                navDivider.SetActive(visible);
+            }
+            if (homeButton != null && homeButton.gameObject.activeSelf != visible)
+            {
+                homeButton.gameObject.SetActive(visible);
+            }
+            if (shopButton != null && shopButton.gameObject.activeSelf != visible)
+            {
+                shopButton.gameObject.SetActive(visible);
+            }
+            if (sleepButton != null && sleepButton.gameObject.activeSelf != visible)
+            {
+                sleepButton.gameObject.SetActive(visible);
+            }
+
+            if (homeButton != null && homeButton.transform.parent is RectTransform barRect && barRect.gameObject.activeInHierarchy)
+            {
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(barRect);
+            }
         }
 
         private void OnDestroy()

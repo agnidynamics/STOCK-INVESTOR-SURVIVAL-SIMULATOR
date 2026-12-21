@@ -29,13 +29,74 @@ namespace StockSim.Editor
         private const string CompanyAssetPath = "Assets/Data Sets/Companies/CompanyDatabase.asset";
         private const string NewsAssetPath = "Assets/Data Sets/News/NewsDatabase.asset";
         private const string BalanceAssetPath = "Assets/Data Sets/Other/MarketBalanceConfig.asset";
-        private const string TmpFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
+        private const string FontsFolder = "Assets/_Project/Art/Fonts";
+        public const string PrebakedFontPath = FontsFolder + "/InvestorPro_Sans_SDF.asset";
+        private const string LiberationSansFontGuid = "e3265ab4bf004d28a9537516768c1c75";
 
         private static Sprite _cardSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Card_Rounded.png");
         private static Sprite _pillSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Pill_Rounded.png");
         private static Sprite _circleSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Circle_Dot.png");
         private static Sprite _borderedCardSprite => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/UI_Border_Rounded.png");
-        private static TMP_FontAsset _font => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpFontPath);
+        private static TMP_FontAsset _font => EnsurePrebakedUiFont();
+
+        public static TMP_FontAsset EnsurePrebakedUiFont()
+        {
+            TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(PrebakedFontPath);
+            if (existing != null && existing.atlasPopulationMode == AtlasPopulationMode.Static &&
+                existing.atlasTextures != null && existing.atlasTextures.Length == 1 &&
+                existing.characterLookupTable != null && existing.characterLookupTable.Count >= 95)
+            {
+                return existing;
+            }
+
+            EnsureFolder(FontsFolder);
+            if (existing != null)
+            {
+                AssetDatabase.DeleteAsset(PrebakedFontPath);
+            }
+
+            string ttfPath = AssetDatabase.GUIDToAssetPath(LiberationSansFontGuid);
+            Font ttf = !string.IsNullOrEmpty(ttfPath) ? AssetDatabase.LoadAssetAtPath<Font>(ttfPath) : null;
+            if (ttf == null)
+            {
+                throw new InvalidOperationException("Source LiberationSans font missing (GUID " + LiberationSansFontGuid + ").");
+            }
+
+            TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(
+                ttf,
+                72,
+                8,
+                UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                1024,
+                1024,
+                AtlasPopulationMode.Dynamic,
+                enableMultiAtlasSupport: false);
+
+            var sb = new System.Text.StringBuilder(100);
+            for (int c = 32; c <= 126; c++) sb.Append((char)c);
+            sb.Append('\u200B'); // Zero-width space used internally by TMP_InputField caret
+            fontAsset.TryAddCharacters(sb.ToString(), out _);
+
+            fontAsset.atlasPopulationMode = AtlasPopulationMode.Static;
+            fontAsset.isMultiAtlasTexturesEnabled = false;
+            fontAsset.name = "InvestorPro_Sans_SDF";
+            if (fontAsset.atlasTexture != null)
+            {
+                fontAsset.atlasTexture.name = "InvestorPro_Sans_SDF Atlas";
+                fontAsset.atlasTexture.Apply(false, false);
+            }
+            if (fontAsset.material != null)
+            {
+                fontAsset.material.name = "InvestorPro_Sans_SDF Material";
+            }
+
+            AssetDatabase.CreateAsset(fontAsset, PrebakedFontPath);
+            if (fontAsset.atlasTexture != null) AssetDatabase.AddObjectToAsset(fontAsset.atlasTexture, fontAsset);
+            if (fontAsset.material != null) AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            EditorUtility.SetDirty(fontAsset);
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(PrebakedFontPath);
+        }
 
         [MenuItem("StockSim/Phase 2A/Build InvestorPro UI + Sandbox + Mount")]
         public static void BuildAll()
@@ -44,7 +105,7 @@ namespace StockSim.Editor
             GenerateAndImportSprites();
             if (_font == null)
             {
-                throw new InvalidOperationException("TMP font missing at " + TmpFontPath);
+                throw new InvalidOperationException("TMP font missing at " + PrebakedFontPath);
             }
 
             ulong breakingSeed = FindSeedWithDay1BreakingNews();
@@ -2097,7 +2158,7 @@ namespace StockSim.Editor
             stripe.rectTransform.pivot = new Vector2(0f, 0.5f);
             stripe.rectTransform.sizeDelta = new Vector2(6f, 0f);
 
-            TMP_Text badge = CreateText("BadgeTime", toastGo.transform, "BREAKING NEWS  •  11:15 AM", 15f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineLeft);
+            TMP_Text badge = CreateText("BadgeTime", toastGo.transform, "BREAKING NEWS  |  11:15 AM", 15f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.MidlineLeft);
             badge.rectTransform.anchorMin = new Vector2(0f, 1f);
             badge.rectTransform.anchorMax = new Vector2(1f, 1f);
             badge.rectTransform.pivot = new Vector2(0f, 1f);
@@ -2373,12 +2434,14 @@ namespace StockSim.Editor
         private static MarketSessionController CreateSessionControllerObject(ulong breakingSeed)
         {
             var go = new GameObject("MarketSessionController");
+            var clockCtrl = go.AddComponent<SimulationClockController>();
             var ctrl = go.AddComponent<MarketSessionController>();
 
             var so = new SerializedObject(ctrl);
             so.FindProperty("companyDatabase").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CompanyDatabase>(CompanyAssetPath);
             so.FindProperty("newsDatabase").objectReferenceValue = AssetDatabase.LoadAssetAtPath<NewsDatabase>(NewsAssetPath);
             so.FindProperty("balanceConfig").objectReferenceValue = AssetDatabase.LoadAssetAtPath<MarketBalanceConfig>(BalanceAssetPath);
+            so.FindProperty("clockController").objectReferenceValue = clockCtrl;
             so.FindProperty("autoInitializeOnAwake").boolValue = true;
             so.FindProperty("startYear").intValue = 2025;
             so.FindProperty("startMonth").intValue = 6;

@@ -189,6 +189,11 @@ namespace StockSim.Core.Market
 
         public void StepPricingTick(double currentInGameSeconds)
         {
+            StepPricingTick(currentInGameSeconds, 1.0d);
+        }
+
+        public void StepPricingTick(double currentInGameSeconds, double speedMultiplier)
+        {
             double clampedSec = MathUtil.Clamp(currentInGameSeconds, GameClock.MarketOpenSeconds, GameClock.MarketCloseSeconds);
             double t = MathUtil.Clamp01(
                 (currentInGameSeconds - GameClock.MarketOpenSeconds) / GameClock.MarketDurationSeconds);
@@ -204,9 +209,10 @@ namespace StockSim.Core.Market
                 return;
             }
 
+            double effectiveTickSeconds = Math.Max(1.0d, _settings.InGameSecondsPerTick * Math.Max(1.0d, speedMultiplier));
             int ticksRemaining = Math.Max(
                 1,
-                (int)Math.Ceiling((GameClock.MarketCloseSeconds - currentInGameSeconds) / _settings.InGameSecondsPerTick));
+                (int)Math.Ceiling((GameClock.MarketCloseSeconds - currentInGameSeconds) / effectiveTickSeconds));
 
             for (int i = 0; i < _companies.Count; i++)
             {

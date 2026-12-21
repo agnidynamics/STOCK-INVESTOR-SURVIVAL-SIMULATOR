@@ -84,6 +84,28 @@ namespace StockSim.Core.Market
             Clock.AdvanceRealTime(realDeltaSeconds, pendingTrigger);
         }
 
+        public void AdvanceClockBySeconds(double inGameSeconds, bool allowAutoRollover = true)
+        {
+            if (Clock.IsPaused || inGameSeconds <= 0.0d)
+            {
+                return;
+            }
+
+            double? pendingTrigger = NewsScheduler.GetPendingBreakingTriggerSeconds();
+            Clock.AdvanceInGameSeconds(inGameSeconds, pendingTrigger, allowAutoRollover, emitPricingTicks: false);
+        }
+
+        public bool StepMarketPricingPulse()
+        {
+            if (Clock.IsPaused || !Clock.IsMarketOpen)
+            {
+                return false;
+            }
+
+            PricingEngine.StepPricingTick(Clock.InGameSeconds, Clock.SpeedMultiplier);
+            return true;
+        }
+
         public bool SkipToMarketOpen()
         {
             return Clock.SkipToMarketOpen();

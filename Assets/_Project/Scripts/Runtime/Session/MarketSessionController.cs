@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using StockSim.Core.Clock;
 using StockSim.Core.Household;
 using StockSim.Core.Market;
@@ -21,8 +22,9 @@ namespace StockSim.Runtime.Session
     }
 
     /// <summary>
-    /// Thin MonoBehaviour bridge owning the pure C# MarketSimulationSession.
-    /// Drives the GameClock in a single Update() loop and broadcasts UI events.
+    /// Thin MonoBehaviour bridge owning market pricing, trading, portfolio, news, and household state.
+    /// Delegates simulation time progression cleanly to SimulationClockController, while stepping stock
+    /// prices strictly on a dedicated 1 Hz Awaitable loop (zero Update() / FixedUpdate() polling).
     /// </summary>
     public sealed class MarketSessionController : MonoBehaviour
     {
@@ -32,6 +34,9 @@ namespace StockSim.Runtime.Session
         [SerializeField] private MarketBalanceConfig balanceConfig;
         [SerializeField] private ShopCatalogDatabase shopCatalogDatabase;
 
+        [Header("Decoupled Clock Controller")]
+        [SerializeField] private SimulationClockController clockController;
+
         [Header("Session Settings")]
         [SerializeField] private bool autoInitializeOnAwake = true;
         [SerializeField] private int startYear = 2025;
@@ -40,11 +45,12 @@ namespace StockSim.Runtime.Session
         [SerializeField] private ulong randomSeed = 7UL;
 
         private MarketSimulationSession _session;
-        private int _lastBroadcastMinute = -1;
-        private int _lastBroadcastDay = -1;
-        private MarketStatus _lastBroadcastStatus = (MarketStatus)(-1);
+        private CancellationTokenSource _pricingLoopCts;
 
         public MarketSimulationSession Session => _session;
+        public SimulationClockController ClockController => EnsureClockController();
+        public long SimulationPulseCount { get; private set; }
+        public long PricingPulseCount => SimulationPulseCount;
         public bool IsInitialized => _session != null;
         public string SelectedCompanyId { get; private set; } = string.Empty;
         public NewsApplicationResult CurrentMorningNews { get; private set; }
@@ -56,15 +62,12 @@ namespace StockSim.Runtime.Session
             get
             {
                 if (_session == null) return MarketStatus.PreMarket;
-                if (_session.Clock.IsWeekend) return MarketStatus.Weekend;
-                if (_session.Clock.IsMarketOpen) return MarketStatus.MarketOpen;
-                if (_session.Clock.MarketClosedToday || _session.Clock.InGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d)
-                    return MarketStatus.MarketClosed;
-                return MarketStatus.PreMarket;
+                return ClockController.CurrentMarketStatus;
             }
         }
 
         public bool IsMarketOpen => CurrentMarketStatus == MarketStatus.MarketOpen;
+        public bool AreAfterHoursActionsAvailable => ClockController.AreAfterHoursActionsAvailable;
         public bool CanBuyShares => IsMarketOpen;
 
         public bool CanSellShares(string companyId)
@@ -101,13 +104,71 @@ namespace StockSim.Runtime.Session
             }
         }
 
+        private void OnEnable()
+        {
+            SubscribeClockControllerEvents();
+            if (_session != null && !_session.Clock.IsPaused && _pricingLoopCts == null)
+            {
+                RestartPricingLoop();
+            }
+        }
+
+        private void OnDisable()
+        {
+            StopPricingLoop();
+            UnsubscribeClockControllerEvents();
+        }
+
         private void OnDestroy()
         {
+            StopPricingLoop();
+            UnsubscribeClockControllerEvents();
             UnsubscribeSessionEvents();
+        }
+
+        private SimulationClockController EnsureClockController()
+        {
+            if (clockController == null)
+            {
+                clockController = GetComponent<SimulationClockController>() ?? FindAnyObjectByType<SimulationClockController>();
+                if (clockController == null)
+                {
+                    clockController = gameObject.AddComponent<SimulationClockController>();
+                }
+            }
+            return clockController;
+        }
+
+        private void SubscribeClockControllerEvents()
+        {
+            SimulationClockController cc = EnsureClockController();
+            if (cc == null) return;
+            cc.OnClockUpdated -= ForwardClockUpdated;
+            cc.OnClockUpdated += ForwardClockUpdated;
+            cc.OnSpeedOrPauseChanged -= ForwardSpeedOrPauseChanged;
+            cc.OnSpeedOrPauseChanged += ForwardSpeedOrPauseChanged;
+        }
+
+        private void UnsubscribeClockControllerEvents()
+        {
+            if (clockController == null) return;
+            clockController.OnClockUpdated -= ForwardClockUpdated;
+            clockController.OnSpeedOrPauseChanged -= ForwardSpeedOrPauseChanged;
+        }
+
+        private void ForwardClockUpdated()
+        {
+            OnClockUpdated?.Invoke();
+        }
+
+        private void ForwardSpeedOrPauseChanged(double speed, bool isPaused)
+        {
+            OnSpeedOrPauseChanged?.Invoke(speed, isPaused);
         }
 
         public void InitializeSession()
         {
+            StopPricingLoop();
             if (_session != null)
             {
                 UnsubscribeSessionEvents();
@@ -148,75 +209,109 @@ namespace StockSim.Runtime.Session
                 SelectedCompanyId = topCompany.Definition.CompanyId;
             }
 
-            _lastBroadcastMinute = GetCurrentMinuteKey();
-            _lastBroadcastDay = _session.Clock.DayNumber;
-            _lastBroadcastStatus = CurrentMarketStatus;
+            SimulationPulseCount = 0;
+
+            SubscribeClockControllerEvents();
+            EnsureClockController().BindSession(_session);
 
             OnSessionInitialized?.Invoke();
-            OnClockUpdated?.Invoke();
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
-            OnSpeedOrPauseChanged?.Invoke(_session.Clock.SpeedMultiplier, _session.Clock.IsPaused);
+
+            RestartPricingLoop();
         }
 
-        private void Update()
+        private void StopPricingLoop()
         {
-            if (_session == null || _session.Clock.IsPaused)
+            if (_pricingLoopCts != null)
+            {
+                _pricingLoopCts.Cancel();
+                _pricingLoopCts.Dispose();
+                _pricingLoopCts = null;
+            }
+        }
+
+        private void RestartPricingLoop()
+        {
+            StopPricingLoop();
+            if (!isActiveAndEnabled || _session == null || _session.Clock.IsPaused)
             {
                 return;
             }
 
-            _session.AdvanceRealTime(Time.deltaTime);
+            _pricingLoopCts = new CancellationTokenSource();
+            RunPricingLoopAsync(_pricingLoopCts.Token);
+        }
 
-            int minute = GetCurrentMinuteKey();
-            int day = _session.Clock.DayNumber;
-            MarketStatus status = CurrentMarketStatus;
-            if (minute != _lastBroadcastMinute || day != _lastBroadcastDay || status != _lastBroadcastStatus)
+        private async void RunPricingLoopAsync(CancellationToken token)
+        {
+            try
             {
-                _lastBroadcastMinute = minute;
-                _lastBroadcastDay = day;
-                _lastBroadcastStatus = status;
-                OnClockUpdated?.Invoke();
+                while (!token.IsCancellationRequested && this != null && isActiveAndEnabled)
+                {
+                    await Awaitable.WaitForSecondsAsync(1.0f, token);
+                    if (token.IsCancellationRequested || this == null || !isActiveAndEnabled || _session == null || _session.Clock.IsPaused)
+                    {
+                        break;
+                    }
+
+                    ExecuteOneSecondPricingPulse();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Clean cancellation during pause, skip, sleep, reset, disable, or destroy.
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
+        }
+
+        private void ExecuteOneSecondPricingPulse()
+        {
+            if (_session == null || _session.Clock.IsPaused) return;
+
+            if (_session.StepMarketPricingPulse())
+            {
+                SimulationPulseCount++;
+                OnPricesUpdated?.Invoke();
+                OnPortfolioOrCashChanged?.Invoke();
             }
         }
 
         public void TogglePause()
         {
             if (_session == null) return;
-            _session.Clock.SetPaused(!_session.Clock.IsPaused);
-            OnSpeedOrPauseChanged?.Invoke(_session.Clock.SpeedMultiplier, _session.Clock.IsPaused);
-            OnClockUpdated?.Invoke();
+            ClockController.TogglePause();
+            if (_session.Clock.IsPaused)
+            {
+                StopPricingLoop();
+            }
+            else
+            {
+                RestartPricingLoop();
+            }
         }
 
         public void SetSpeed(int speed)
         {
             if (_session == null) return;
-            if (speed != 1 && speed != 2 && speed != 4)
+            ClockController.SetSpeed(speed);
+            if (!_session.Clock.IsPaused && _pricingLoopCts == null)
             {
-                Debug.LogWarning($"[MarketSessionController] Unsupported speed multiplier: {speed}. Expected 1, 2, or 4.");
-                return;
+                RestartPricingLoop();
             }
-
-            _session.Clock.SetSpeedMultiplier(speed);
-            if (_session.Clock.IsPaused)
-            {
-                _session.Clock.SetPaused(false);
-            }
-
-            OnSpeedOrPauseChanged?.Invoke(_session.Clock.SpeedMultiplier, _session.Clock.IsPaused);
-            OnClockUpdated?.Invoke();
         }
 
         public bool SkipToMarketOpen()
         {
             if (_session == null) return false;
-            bool ok = _session.SkipToMarketOpen();
+            bool ok = ClockController.SkipToMarketOpen();
             if (ok)
             {
-                _lastBroadcastMinute = GetCurrentMinuteKey();
-                _lastBroadcastStatus = CurrentMarketStatus;
-                OnClockUpdated?.Invoke();
                 OnPricesUpdated?.Invoke();
+                RestartPricingLoop();
             }
             return ok;
         }
@@ -238,14 +333,11 @@ namespace StockSim.Runtime.Session
         public SleepRolloverSummary SleepToNextMorning()
         {
             if (_session == null) return null;
-            SleepRolloverSummary summary = _session.SleepToNextMorning();
-            _lastBroadcastMinute = GetCurrentMinuteKey();
-            _lastBroadcastDay = _session.Clock.DayNumber;
-            _lastBroadcastStatus = CurrentMarketStatus;
-            OnClockUpdated?.Invoke();
+            SleepRolloverSummary summary = ClockController.SleepToNextMorning();
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
             OnFamilyMoodChanged?.Invoke();
+            RestartPricingLoop();
             return summary;
         }
 
@@ -256,10 +348,7 @@ namespace StockSim.Runtime.Session
                 return new HouseholdActionResult(false, "Session not initialized.");
             }
 
-            HouseholdActionResult result = _session.PassTimeWithFamily(target, minutes);
-            _lastBroadcastMinute = GetCurrentMinuteKey();
-            _lastBroadcastStatus = CurrentMarketStatus;
-            OnClockUpdated?.Invoke();
+            HouseholdActionResult result = ClockController.PassTimeWithFamily(target, minutes);
             OnPricesUpdated?.Invoke();
             if (result.Success)
             {
@@ -348,14 +437,11 @@ namespace StockSim.Runtime.Session
         {
             if (_session == null || string.IsNullOrEmpty(json)) return;
             _session.LoadFromSaveJson(json);
-            _lastBroadcastMinute = GetCurrentMinuteKey();
-            _lastBroadcastDay = _session.Clock.DayNumber;
-            _lastBroadcastStatus = CurrentMarketStatus;
-            OnClockUpdated?.Invoke();
+            ClockController.NotifyExternalClockRestored();
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
             OnFamilyMoodChanged?.Invoke();
-            OnSpeedOrPauseChanged?.Invoke(_session.Clock.SpeedMultiplier, _session.Clock.IsPaused);
+            RestartPricingLoop();
         }
 
         public CompanyRuntimeState GetSelectedCompanyState()
@@ -497,30 +583,21 @@ namespace StockSim.Runtime.Session
 
         public string GetFormattedDate()
         {
-            if (_session == null) return "Mon, 02 Jun 2025";
-            return _session.Clock.CurrentDate.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture);
+            return clockController != null
+                ? clockController.GetFormattedDate()
+                : (_session == null ? "Mon, 02 Jun 2025" : _session.Clock.CurrentDate.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture));
         }
 
         public string GetFormattedTime()
         {
-            if (_session == null) return "6:00 AM";
-            return FormatInGameTime(_session.Clock.InGameSeconds);
+            return clockController != null
+                ? clockController.GetFormattedTime()
+                : (_session == null ? "6:00 AM" : FormatInGameTime(_session.Clock.InGameSeconds));
         }
 
         public static string FormatInGameTime(double inGameSeconds)
         {
-            int totalMinutes = Math.Max(0, (int)Math.Floor(inGameSeconds / 60.0d));
-            int hours24 = (totalMinutes / 60) % 24;
-            int minutes = totalMinutes % 60;
-            string amPm = hours24 >= 12 ? "PM" : "AM";
-            int hours12 = hours24 % 12;
-            if (hours12 == 0) hours12 = 12;
-            return string.Format(CultureInfo.InvariantCulture, "{0}:{1:00} {2}", hours12, minutes, amPm);
-        }
-
-        private int GetCurrentMinuteKey()
-        {
-            return _session == null ? 0 : (int)Math.Floor(_session.Clock.InGameSeconds / 60.0d);
+            return SimulationClockController.FormatInGameTime(inGameSeconds);
         }
 
         private void SubscribeSessionEvents()
@@ -581,15 +658,13 @@ namespace StockSim.Runtime.Session
 
         private void HandleMarketOpened()
         {
-            _lastBroadcastStatus = CurrentMarketStatus;
-            OnClockUpdated?.Invoke();
+            ClockController.SyncBroadcastCacheAndNotify();
             OnPricesUpdated?.Invoke();
         }
 
         private void HandleMarketClosed()
         {
-            _lastBroadcastStatus = CurrentMarketStatus;
-            OnClockUpdated?.Invoke();
+            ClockController.SyncBroadcastCacheAndNotify();
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
         }
@@ -601,9 +676,7 @@ namespace StockSim.Runtime.Session
                 CurrentBreakingNews = null;
                 CurrentBreakingNewsTriggerSeconds = -1.0d;
             }
-            _lastBroadcastDay = dayNumber;
-            _lastBroadcastStatus = CurrentMarketStatus;
-            OnClockUpdated?.Invoke();
+            ClockController.SyncBroadcastCacheAndNotify();
             OnPricesUpdated?.Invoke();
         }
 
@@ -646,7 +719,7 @@ namespace StockSim.Runtime.Session
         private void HandleSleepRolloverCompleted(SleepRolloverSummary summary)
         {
             OnSleepRolloverCompleted?.Invoke(summary);
-            OnClockUpdated?.Invoke();
+            ClockController.SyncBroadcastCacheAndNotify();
             OnPortfolioOrCashChanged?.Invoke();
             OnFamilyMoodChanged?.Invoke();
         }

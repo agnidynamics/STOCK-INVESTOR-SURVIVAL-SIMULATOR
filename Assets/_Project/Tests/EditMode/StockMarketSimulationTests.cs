@@ -679,6 +679,54 @@ namespace StockSim.Tests.EditMode
             }
         }
 
+        [Test]
+        public void DecoupledClockProgression_OneMinuteStepsAnd1HzPricing_ConvergesExactlyAt4PM()
+        {
+            double[] speeds = { 1.0d, 4.0d };
+            foreach (double speed in speeds)
+            {
+                var session = CreateSession(new SeededRandomSource(1234UL), new DateTime(2025, 6, 2)); // Monday
+                session.Clock.SetSpeedMultiplier(speed);
+
+                int closeCount = 0;
+                int directClockPricingTicks = 0;
+                session.OnMarketClosed += () => closeCount++;
+                session.Clock.OnPricingTick += _ => directClockPricingTicks++;
+
+                Assert.IsTrue(session.SkipToMarketOpen());
+                Assert.IsTrue(session.Clock.IsMarketOpen);
+
+                // Step clock 1 minute (60s) at a time while stepping pricing at ~1 real second intervals
+                double stepInterval = (60.0d / session.Settings.BaseTimeScale) / speed;
+                double pricingAccumulator = 0.0d;
+                int safety = 0;
+                while (!session.Clock.MarketClosedToday && safety++ < 1000)
+                {
+                    double beforeSec = session.Clock.InGameSeconds;
+                    session.AdvanceClockBySeconds(60.0d, allowAutoRollover: true);
+                    Assert.LessOrEqual(session.Clock.InGameSeconds - beforeSec, 60.0d + 1e-6d,
+                        "Each clock tick must advance at most 1 minute (60s).");
+
+                    pricingAccumulator += stepInterval;
+                    if (pricingAccumulator >= 1.0d - 1e-9d)
+                    {
+                        pricingAccumulator -= 1.0d;
+                        session.StepMarketPricingPulse();
+                    }
+                }
+
+                Assert.AreEqual(0, directClockPricingTicks, "Decoupled AdvanceClockBySeconds must never fire Clock.OnPricingTick.");
+                Assert.IsTrue(session.Clock.MarketClosedToday);
+                Assert.AreEqual(1, closeCount);
+                Assert.IsFalse(session.Clock.IsMarketOpen);
+                foreach (CompanyRuntimeState company in session.PricingEngine.Companies)
+                {
+                    Assert.AreEqual(company.TargetPrice, company.CurrentPrice, 1e-6d,
+                        $"Company {company.Definition.CompanyId} failed to converge cleanly to TargetPrice at 4 PM under speed {speed}x.");
+                }
+            }
+        }
+
         private sealed class SequenceRandomSource : IRandomSource
         {
             private readonly Queue<double> _doubles;

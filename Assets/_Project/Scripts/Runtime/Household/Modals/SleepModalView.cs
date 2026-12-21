@@ -13,6 +13,7 @@ namespace StockSim.Runtime.Household.Modals
     public sealed class SleepModalView : MonoBehaviour
     {
         [Header("Text Elements")]
+        [SerializeField] private TMP_Text promptQuestionText;
         [SerializeField] private TMP_Text transitionDatesText;
         [SerializeField] private TMP_Text moodDecayPreviewText;
         [SerializeField] private GameObject milestoneBanner;
@@ -22,7 +23,9 @@ namespace StockSim.Runtime.Household.Modals
 
         [Header("Actions")]
         [SerializeField] private Button confirmSleepButton;
+        [SerializeField] private TMP_Text confirmSleepLabel;
         [SerializeField] private Button cancelButton;
+        [SerializeField] private TMP_Text cancelLabel;
         [SerializeField] private Button backdropButton;
 
         private MarketSessionController _session;
@@ -30,6 +33,7 @@ namespace StockSim.Runtime.Household.Modals
         private Action _onCancel;
 
         public bool IsOpen => gameObject.activeSelf;
+        public string PromptQuestionText => promptQuestionText != null ? promptQuestionText.text : string.Empty;
         public Button ConfirmSleepButton => confirmSleepButton;
         public Button CancelButton => cancelButton;
 
@@ -77,6 +81,19 @@ namespace StockSim.Runtime.Household.Modals
             var sim = _session.Session;
             DateTime today = sim.Clock.CurrentDate;
             DateTime tomorrow = today.AddDays(1).Date;
+
+            if (promptQuestionText != null)
+            {
+                promptQuestionText.text = "Do you want to sleep till tomorrow 6am?";
+            }
+            if (confirmSleepLabel != null)
+            {
+                confirmSleepLabel.text = "Yes";
+            }
+            if (cancelLabel != null)
+            {
+                cancelLabel.text = "No";
+            }
 
             if (transitionDatesText != null)
             {

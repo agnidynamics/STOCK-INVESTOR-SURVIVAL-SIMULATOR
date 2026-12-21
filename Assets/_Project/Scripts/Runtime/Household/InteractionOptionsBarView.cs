@@ -20,10 +20,11 @@ namespace StockSim.Runtime.Household
         [SerializeField] private TMP_Text targetLabelText;
         [SerializeField] private Transform buttonContainer;
 
-        [Header("Button Sprites")]
+        [Header("Button Sprites & Font")]
         [SerializeField] private Sprite defaultButtonSprite;
         [SerializeField] private Sprite hoverButtonSprite;
         [SerializeField] private Sprite activeBlueSprite;
+        [SerializeField] private TMP_FontAsset buttonFont;
 
         private readonly List<GameObject> _spawnedButtons = new List<GameObject>();
         private readonly List<InteractionButtonAnimator> _buttonAnimators = new List<InteractionButtonAnimator>();
@@ -146,6 +147,12 @@ namespace StockSim.Runtime.Household
             textRect.offsetMax = new Vector2(-24f, -16f);
 
             var tmp = textGo.AddComponent<TextMeshProUGUI>();
+            TMP_FontAsset resolvedFont = buttonFont != null ? buttonFont : (targetLabelText != null ? targetLabelText.font : null);
+            if (resolvedFont != null)
+            {
+                tmp.font = resolvedFont;
+                if (resolvedFont.material != null) tmp.fontSharedMaterial = resolvedFont.material;
+            }
             tmp.text = label;
             tmp.fontSize = 21f;
             tmp.fontStyle = FontStyles.Bold;

@@ -41,12 +41,14 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private CanvasGroup skipCanvasGroup;
 
         private MarketSessionController _session;
+        private SimulationClockController _clock;
         private Action<InvestorProTab> _onTabClicked;
 
         public void Bind(MarketSessionController session, Action<InvestorProTab> onTabClicked)
         {
             Unbind();
             _session = session;
+            _clock = session != null ? session.ClockController : null;
             _onTabClicked = onTabClicked;
 
             if (tabButtons != null)
@@ -87,7 +89,12 @@ namespace StockSim.Runtime.Workstation.Views
                 skipButton.onClick.AddListener(() => _session?.SkipToMarketOpen());
             }
 
-            if (_session != null)
+            if (_clock != null)
+            {
+                _clock.OnClockUpdated += RefreshClockAndStatus;
+                _clock.OnSpeedOrPauseChanged += HandleSpeedOrPauseChanged;
+            }
+            else if (_session != null)
             {
                 _session.OnClockUpdated += RefreshClockAndStatus;
                 _session.OnSpeedOrPauseChanged += HandleSpeedOrPauseChanged;
@@ -104,6 +111,12 @@ namespace StockSim.Runtime.Workstation.Views
 
         private void Unbind()
         {
+            if (_clock != null)
+            {
+                _clock.OnClockUpdated -= RefreshClockAndStatus;
+                _clock.OnSpeedOrPauseChanged -= HandleSpeedOrPauseChanged;
+                _clock = null;
+            }
             if (_session != null)
             {
                 _session.OnClockUpdated -= RefreshClockAndStatus;

@@ -149,7 +149,8 @@ namespace StockSim.Core.Clock
         public void AdvanceInGameSeconds(
             double inGameSeconds,
             double? pendingBreakingTriggerSeconds = null,
-            bool allowAutoRollover = true)
+            bool allowAutoRollover = true,
+            bool emitPricingTicks = true)
         {
             if (inGameSeconds <= 0.0d)
             {
@@ -161,7 +162,7 @@ namespace StockSim.Core.Clock
             int safety = 0;
             while (remaining > Epsilon && safety++ < 20000)
             {
-                double milestone = FindNextMilestone(pendingBreakingTriggerSeconds);
+                double milestone = FindNextMilestone(pendingBreakingTriggerSeconds, emitPricingTicks);
                 double distance = milestone - InGameSeconds;
 
                 if (distance <= remaining + Epsilon)
@@ -170,7 +171,7 @@ namespace StockSim.Core.Clock
                     InGameSeconds = milestone;
                     remaining -= distance;
 
-                    ProcessMilestonesAtCurrentTime(pendingBreakingTriggerSeconds, allowAutoRollover);
+                    ProcessMilestonesAtCurrentTime(pendingBreakingTriggerSeconds, allowAutoRollover, emitPricingTicks);
 
                     if (!allowAutoRollover && InGameSeconds >= DayEndSeconds - Epsilon)
                     {
@@ -194,7 +195,7 @@ namespace StockSim.Core.Clock
             }
         }
 
-        private double FindNextMilestone(double? pendingBreakingTriggerSeconds)
+        private double FindNextMilestone(double? pendingBreakingTriggerSeconds, bool includePricingTicks = true)
         {
             if (IsWeekend)
             {
@@ -219,7 +220,7 @@ namespace StockSim.Core.Clock
 
             if (MarketOpenedToday && !MarketClosedToday)
             {
-                if (NextPricingTickSeconds < MarketCloseSeconds - Epsilon && NextPricingTickSeconds < next)
+                if (includePricingTicks && NextPricingTickSeconds < MarketCloseSeconds - Epsilon && NextPricingTickSeconds < next)
                 {
                     next = NextPricingTickSeconds;
                 }
@@ -242,7 +243,10 @@ namespace StockSim.Core.Clock
             return next;
         }
 
-        private void ProcessMilestonesAtCurrentTime(double? pendingBreakingTriggerSeconds, bool allowAutoRollover)
+        private void ProcessMilestonesAtCurrentTime(
+            double? pendingBreakingTriggerSeconds,
+            bool allowAutoRollover,
+            bool emitPricingTicks = true)
         {
             if (IsWeekday)
             {
@@ -260,7 +264,10 @@ namespace StockSim.Core.Clock
                     && InGameSeconds >= NextPricingTickSeconds - Epsilon
                     && InGameSeconds < MarketCloseSeconds - Epsilon)
                 {
-                    OnPricingTick?.Invoke(InGameSeconds);
+                    if (emitPricingTicks)
+                    {
+                        OnPricingTick?.Invoke(InGameSeconds);
+                    }
                     while (NextPricingTickSeconds <= InGameSeconds + Epsilon)
                     {
                         NextPricingTickSeconds += _settings.InGameSecondsPerTick;

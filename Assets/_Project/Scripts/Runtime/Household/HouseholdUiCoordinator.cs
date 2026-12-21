@@ -4,7 +4,9 @@ using StockSim.Core.Household;
 using StockSim.Runtime.Household.Modals;
 using StockSim.Runtime.Player;
 using StockSim.Runtime.Session;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace StockSim.Runtime.Household
@@ -88,17 +90,53 @@ namespace StockSim.Runtime.Household
                 return;
             }
 
-            // Shortcut N for Sleep when cleanly in FPS Explore Mode (never in Trading Mode or over modals).
-            if (!_isSleepingTransition &&
-                !interactionCoordinator.IsInTradingMode &&
-                !interactionCoordinator.IsInModalPanel &&
-                !interactionCoordinator.IsInteractionMenuOpen &&
-                !IsAnyModalOpen &&
-                Keyboard.current != null &&
-                Keyboard.current.nKey.wasPressedThisFrame)
+            if (!CanUseAfterHoursShortcuts() || Keyboard.current == null)
             {
+                return;
+            }
+
+            if (Keyboard.current.hKey.wasPressedThisFrame)
+            {
+                hudController?.SetActiveNavTab(HudNavTab.Home);
+                OpenHomeModal();
+            }
+            else if (Keyboard.current.bKey.wasPressedThisFrame)
+            {
+                hudController?.SetActiveNavTab(HudNavTab.Shop);
+                OpenShopModal();
+            }
+            else if (Keyboard.current.lKey.wasPressedThisFrame)
+            {
+                hudController?.SetActiveNavTab(HudNavTab.Sleep);
                 OpenSleepModal();
             }
+        }
+
+        private bool CanUseAfterHoursShortcuts()
+        {
+            if (_isSleepingTransition) return false;
+            if (sessionController == null || !sessionController.IsInitialized) return false;
+            if (!sessionController.AreAfterHoursActionsAvailable) return false;
+            if (interactionCoordinator == null ||
+                interactionCoordinator.IsInTradingMode ||
+                interactionCoordinator.IsInModalPanel ||
+                interactionCoordinator.IsInteractionMenuOpen)
+            {
+                return false;
+            }
+            if (IsAnyModalOpen) return false;
+            if (upgradePanelView != null && upgradePanelView.gameObject.activeSelf) return false;
+
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
+            {
+                TMP_InputField focusedInput = EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>();
+                if (focusedInput != null && focusedInput.isFocused)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void InitializeModals()
@@ -163,21 +201,21 @@ namespace StockSim.Runtime.Household
 
         public void OpenHomeModal()
         {
-            if (!CanOpenHudModal()) return;
+            if (!CanOpenAfterHoursHudModal()) return;
             PrepareForModal(dismissible: true);
             homeModal?.Open();
         }
 
         public void OpenShopModal()
         {
-            if (!CanOpenHudModal()) return;
+            if (!CanOpenAfterHoursHudModal()) return;
             PrepareForModal(dismissible: true);
             shopModal?.Open();
         }
 
         public void OpenSleepModal()
         {
-            if (!CanOpenHudModal()) return;
+            if (!CanOpenAfterHoursHudModal()) return;
             PrepareForModal(dismissible: true);
             sleepModal?.Open();
         }
@@ -197,6 +235,11 @@ namespace StockSim.Runtime.Household
                 interactionCoordinator.NotifyModalClosed();
             }
             hudSync?.SyncAll();
+        }
+
+        private bool CanOpenAfterHoursHudModal()
+        {
+            return CanOpenHudModal() && sessionController != null && sessionController.AreAfterHoursActionsAvailable;
         }
 
         private bool CanOpenHudModal()
