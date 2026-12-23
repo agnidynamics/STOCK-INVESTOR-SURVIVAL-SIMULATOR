@@ -327,7 +327,7 @@ namespace StockSim.Runtime.Workstation.Views
             }
 
             bool valid = error == null;
-            if (confirmButton != null) confirmButton.interactable = valid;
+            if (confirmButton != null && confirmButton.interactable != valid) confirmButton.interactable = valid;
             if (validationText != null)
             {
                 validationText.text = valid ? "$0.00 commission  |  Instant execution at locked price" : error;

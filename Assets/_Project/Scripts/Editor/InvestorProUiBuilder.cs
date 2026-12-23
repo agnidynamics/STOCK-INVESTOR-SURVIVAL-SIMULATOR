@@ -1481,7 +1481,11 @@ namespace StockSim.Editor
 
             TMP_Text mktCapVal = CreateKpiCard("MarketCapCard", kpis.transform, "MARKET CAP", "$2.85T", InvestorProTheme.TextPrimary);
             TMP_Text mktCapSize = CreateKpiCard("CapSizeCard", kpis.transform, "CAP SIZE", "Large Cap", InvestorProTheme.AccentCyanBright);
-            TMP_Text divVal = CreateKpiCard("DividendCard", kpis.transform, "MONTHLY DIVIDEND", "$1.42 / share", InvestorProTheme.PositiveGreen);
+            TMP_Text divVal = CreateKpiCard("DividendCard", kpis.transform, "MONTHLY DIVIDEND", "$1.42/sh", InvestorProTheme.PositiveGreen);
+            divVal.enableAutoSizing = true;
+            divVal.fontSizeMin = 12f;
+            divVal.fontSizeMax = 20f;
+            divVal.overflowMode = TextOverflowModes.Overflow;
             TMP_Text livePxCard = CreateKpiCard("LivePriceCard", kpis.transform, "LIVE PRICE", "$284.50", InvestorProTheme.TextPrimary);
             TMP_Text trend30Card = CreateKpiCard("Trend30DCard", kpis.transform, "30D TREND", "+0.00%", InvestorProTheme.PositiveGreen);
             TMP_Text range60Card = CreateKpiCard("Range60DCard", kpis.transform, "60D RANGE", "$0.00 - $0.00", InvestorProTheme.TextPrimary);

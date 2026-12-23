@@ -156,7 +156,7 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 if (def.RiskTier == RiskTier.Safe && def.MonthlyDividendPerShare > 0.0d)
                 {
-                    dividendValueText.text = $"{InvestorProTheme.FormatCurrency(def.MonthlyDividendPerShare)} / share";
+                    dividendValueText.text = $"{InvestorProTheme.FormatCurrency(def.MonthlyDividendPerShare)}/sh";
                     dividendValueText.color = InvestorProTheme.PositiveGreen;
                 }
                 else
