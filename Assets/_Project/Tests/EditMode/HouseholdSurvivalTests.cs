@@ -75,7 +75,7 @@ namespace StockSim.Tests.EditMode
             Assert.AreEqual(100.00d, _balanceConfig.MonthlyBillMaxUsd, 1e-9);
             Assert.AreEqual(2, _balanceConfig.MaxMissedBillsBeforeDefeat);
             Assert.AreEqual(0.04d, _balanceConfig.MonthlyLoanInterestRate, 1e-9);
-            Assert.AreEqual(2, _balanceConfig.MaxMissedEmisBeforeDefeat);
+            Assert.AreEqual(4, _balanceConfig.MaxMissedEmisBeforeDefeat);
             Assert.AreEqual(3, _balanceConfig.DailyMoodDecay);
             Assert.AreEqual(8, _balanceConfig.MissedBillMoodPenalty);
             Assert.AreEqual(10, _balanceConfig.MissedEmiMoodPenalty);
@@ -205,57 +205,66 @@ namespace StockSim.Tests.EditMode
         [Test]
         public void MonthlyEmi_TwentyFifthOfMonth_FourPercent_UnfundedPenaltyRepayAndDefault()
         {
-            // Funded 4% EMI on $10,000 = $400.00
+            // Funded 4% EMI on $10,000 = $400.00 — SDD v1.4 sets pending due state (NO silent auto-deduction)
             var funded = CreateSession(new FixedRandomSource(0.5d), new DateTime(2025, 6, 24));
             funded.Financials.AvailableCash = 1000.00d;
             funded.Financials.OutstandingLoan = 10000.00d;
-            MonthlyEmiEvent emiEvt = null;
-            funded.Survival.OnEmiProcessed += e => emiEvt = e;
+            MonthlyLoanPaymentDueEvent dueEvt = null;
+            funded.OnMonthlyLoanPaymentDue += e => dueEvt = e;
 
             funded.SleepToNextMorning(); // -> June 25
-            Assert.IsNotNull(emiEvt);
-            Assert.IsTrue(emiEvt.Paid);
-            Assert.AreEqual(400.00d, emiEvt.EmiAmountUsd, 1e-9);
+            Assert.IsNotNull(dueEvt);
+            Assert.IsTrue(funded.SurvivalState.IsMonthlyLoanPaymentDue);
+            Assert.AreEqual(400.00d, dueEvt.MinimumEmiDueUsd, 1e-9);
+            Assert.AreEqual(1000.00d, funded.Financials.AvailableCash, 1e-9, "25th must not silently auto-deduct cash.");
+
+            MonthlyLoanPaymentResult paidRes = funded.ConfirmMonthlyLoanPayment(400.00d);
+            Assert.IsTrue(paidRes.Success);
             Assert.AreEqual(600.00d, funded.Financials.AvailableCash, 1e-9);
             Assert.AreEqual(400.00d, funded.Financials.TotalEmiPaidUsd, 1e-9);
             Assert.AreEqual(0, funded.Financials.MissedEmiCount);
+            Assert.IsFalse(funded.SurvivalState.IsMonthlyLoanPaymentDue);
 
-            // Unfunded 4% EMI -> overdue, missed count=1, mood penalty, then manual repayment
+            // Unfunded 4% EMI -> Defer capitalizes interest & increments missed strikes; confirming next month resets strikes
             var unfunded = CreateSession(new FixedRandomSource(0.5d), new DateTime(2025, 6, 24));
             unfunded.Financials.AvailableCash = 50.00d;
             unfunded.Financials.OutstandingLoan = 10000.00d;
             unfunded.SleepToNextMorning(); // -> June 25
+            Assert.IsFalse(unfunded.ConfirmMonthlyLoanPayment(400.00d).Success);
 
-            Assert.AreEqual(400.00d, unfunded.Financials.OverdueEmiAmount, 1e-9);
+            MonthlyLoanPaymentResult defRes = unfunded.DeferMonthlyLoanPayment();
+            Assert.IsTrue(defRes.Success);
+            Assert.IsTrue(defRes.WasDeferred);
+            Assert.AreEqual(10400.00d, unfunded.Financials.OutstandingLoan, 1e-9);
             Assert.AreEqual(1, unfunded.Financials.MissedEmiCount);
-            // 75 - 3 daily decay - 10 missed EMI penalty = 62
-            Assert.AreEqual(62, unfunded.FamilyMood.CombinedMood);
+            Assert.AreEqual(RunOutcomeState.Active, unfunded.SurvivalState.RunOutcome);
 
-            unfunded.Financials.AvailableCash = 500.00d;
-            Assert.IsTrue(unfunded.PayOverdueEmi().Success);
-            Assert.AreEqual(100.00d, unfunded.Financials.AvailableCash, 1e-9);
-            Assert.AreEqual(0.0d, unfunded.Financials.OverdueEmiAmount, 1e-9);
-            Assert.AreEqual(0, unfunded.Financials.MissedEmiCount);
-
-            // Two consecutive missed EMIs trigger LoanDefault defeat (keep mood healthy & bills reset to isolate LoanDefault)
+            // Four consecutive deferred EMIs trigger LoanDefault defeat (keep mood healthy & bills reset to isolate LoanDefault)
             var defSession = CreateSession(new FixedRandomSource(0.5d), new DateTime(2025, 6, 24));
             defSession.Financials.AvailableCash = 0.00d;
             defSession.Financials.OutstandingLoan = 10000.00d;
-            while (defSession.Clock.CurrentDate < new DateTime(2025, 7, 25))
+            int deferredCount = 0;
+            while (deferredCount < 4 && defSession.Clock.CurrentDate < new DateTime(2025, 11, 1))
             {
                 defSession.Financials.AvailableCash = 0.00d;
                 defSession.FamilyMood.Father = 80;
                 defSession.FamilyMood.Wife = 80;
                 defSession.FamilyMood.Daughter = 80;
                 defSession.SleepToNextMorning();
-                if (defSession.Clock.CurrentDate == new DateTime(2025, 7, 5))
+                if (defSession.Clock.CurrentDate.Day == 5)
                 {
                     defSession.Financials.MissedBillCount = 0;
                     defSession.SurvivalState.RunOutcome = RunOutcomeState.Active;
                     defSession.SurvivalState.DefeatReason = DefeatReason.None;
                 }
+                if (defSession.SurvivalState.IsMonthlyLoanPaymentDue)
+                {
+                    Assert.IsTrue(defSession.DeferMonthlyLoanPayment().Success);
+                    deferredCount++;
+                }
             }
-            Assert.AreEqual(2, defSession.Financials.MissedEmiCount);
+            Assert.AreEqual(4, deferredCount);
+            Assert.AreEqual(4, defSession.Financials.MissedEmiCount);
             Assert.AreEqual(RunOutcomeState.Defeat, defSession.SurvivalState.RunOutcome);
             Assert.AreEqual(DefeatReason.LoanDefault, defSession.SurvivalState.DefeatReason);
         }
@@ -406,10 +415,14 @@ namespace StockSim.Tests.EditMode
             Assert.AreEqual(session.FamilyMood.Wife, loaded.FamilyMood.Wife);
             Assert.AreEqual(session.Clock.InGameSeconds, loaded.Clock.InGameSeconds, 1e-9);
 
-            // Run original across Month 1 into July 2 (crosses June 5 bill, June 25 EMI, July 1 dividends + DemoCompleted)
+            // Run original across Month 1 into July 2 (crosses June 5 bill, June 25 interactive EMI, July 1 dividends + DemoCompleted)
             while (session.Clock.CurrentDate < new DateTime(2025, 7, 2))
             {
                 session.SleepToNextMorning();
+                if (session.SurvivalState.IsMonthlyLoanPaymentDue)
+                {
+                    Assert.IsTrue(session.ConfirmMonthlyLoanPayment(session.SurvivalState.PendingLoanMinimumEmi).Success);
+                }
             }
 
             Assert.AreEqual(1, billsProcessed, "Expected June 5 bill to fire once.");

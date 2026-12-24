@@ -25,6 +25,8 @@ namespace StockSim.Core.Household
 
         public event Action<MonthlyBillEvent> OnBillProcessed;
         public event Action<MonthlyEmiEvent> OnEmiProcessed;
+        public event Action<MonthlyLoanPaymentDueEvent> OnMonthlyLoanPaymentDue;
+        public event Action<MonthlyLoanPaymentResult> OnMonthlyLoanPaymentResolved;
         public event Action<SleepRolloverSummary> OnSleepRolloverCompleted;
         public event Action<RunSummarySnapshot> OnDemoMilestoneReached;
         public event Action<RunSummarySnapshot> OnRunOutcomeChanged;
@@ -255,6 +257,7 @@ namespace StockSim.Core.Household
             bool triggeredDemoMilestone = false;
             MonthlyBillEvent billEvent = null;
             MonthlyEmiEvent emiEvent = null;
+            MonthlyLoanPaymentDueEvent loanPaymentDueEvent = null;
 
             // 1st of Month (after Day 1): Month-1 Demo Milestone (non-blocking so sim continues cleanly)
             if (newDate.Day == 1 && newDayNumber > 1 && !_survivalState.DemoMilestoneReached)
@@ -282,11 +285,20 @@ namespace StockSim.Core.Household
                 OnBillProcessed?.Invoke(billEvent);
             }
 
-            // 25th of Month: 4% Monthly Loan EMI (GDD v2.0 §7.1)
+            // 25th of Month: Interactive Monthly Loan Payment Modal (SDD v1.4 §8.2 — no silent auto-deduction)
             if (newDate.Day == 25 && _financials.OutstandingLoan > 0.0d)
             {
-                emiEvent = ProcessMonthlyEmi(newDate);
-                OnEmiProcessed?.Invoke(emiEvent);
+                double minEmi = MathUtil.Round2(_financials.OutstandingLoan * _settings.MonthlyLoanInterestRate);
+                _survivalState.IsMonthlyLoanPaymentDue = true;
+                _survivalState.PendingLoanMinimumEmi = minEmi;
+                loanPaymentDueEvent = new MonthlyLoanPaymentDueEvent(
+                    newDate,
+                    _financials.OutstandingLoan,
+                    minEmi,
+                    _settings.MonthlyLoanInterestRate,
+                    _financials.MissedEmiCount,
+                    _settings.MaxMissedEmisBeforeDefeat);
+                OnMonthlyLoanPaymentDue?.Invoke(loanPaymentDueEvent);
             }
 
             EvaluateDefeatConditions(newDate, newDayNumber, portfolioMarketValue);
@@ -301,10 +313,150 @@ namespace StockSim.Core.Household
                 emiEvent,
                 triggeredDemoMilestone,
                 _survivalState.RunOutcome,
-                _survivalState.DefeatReason);
+                _survivalState.DefeatReason,
+                loanPaymentDueEvent);
 
             OnSleepRolloverCompleted?.Invoke(summary);
             return summary;
+        }
+
+        public MonthlyLoanPaymentResult ConfirmMonthlyLoanPayment(
+            double paymentAmount,
+            DateTime currentDate,
+            int dayNumber,
+            double portfolioMarketValue)
+        {
+            if (!_survivalState.IsMonthlyLoanPaymentDue || _survivalState.PendingLoanMinimumEmi <= 0.0d)
+            {
+                return new MonthlyLoanPaymentResult(false, false, "No monthly loan payment is currently due.");
+            }
+
+            double minEmi = MathUtil.Round2(_survivalState.PendingLoanMinimumEmi);
+            double rounded = MathUtil.Round2(paymentAmount);
+            if (_financials.AvailableCash + 1e-9d < minEmi)
+            {
+                return new MonthlyLoanPaymentResult(
+                    false,
+                    false,
+                    $"Not enough cash for Minimum EMI (${minEmi:N2}).");
+            }
+            if (rounded + 1e-9d < minEmi)
+            {
+                return new MonthlyLoanPaymentResult(
+                    false,
+                    false,
+                    $"Payment must be at least the Minimum EMI (${minEmi:N2}).");
+            }
+            if (rounded > _financials.AvailableCash + 1e-9d)
+            {
+                return new MonthlyLoanPaymentResult(
+                    false,
+                    false,
+                    $"Insufficient cash to pay ${rounded:N2}.");
+            }
+
+            double maxPayoff = MathUtil.Round2(_financials.OutstandingLoan + minEmi);
+            double applied = MathUtil.Round2(Math.Min(rounded, maxPayoff));
+            double interestCovered = MathUtil.Round2(Math.Min(applied, minEmi));
+            double extraPrincipal = MathUtil.Round2(Math.Min(_financials.OutstandingLoan, Math.Max(0.0d, applied - interestCovered)));
+
+            _financials.AvailableCash = MathUtil.Round2(_financials.AvailableCash - applied);
+            _financials.TotalEmiPaidUsd += interestCovered;
+            _financials.OutstandingLoan = MathUtil.Round2(Math.Max(0.0d, _financials.OutstandingLoan - extraPrincipal));
+            _financials.TotalLoanPrincipalRepaidUsd += extraPrincipal;
+            _financials.MissedEmiCount = 0;
+            _financials.OverdueEmiAmount = 0.0d;
+            _survivalState.IsMonthlyLoanPaymentDue = false;
+            _survivalState.PendingLoanMinimumEmi = 0.0d;
+
+            if (_financials.OutstandingLoan <= 0.001d)
+            {
+                _financials.OutstandingLoan = 0.0d;
+                _survivalState.RunOutcome = RunOutcomeState.VictoryLoanPaidOff;
+                _survivalState.DefeatReason = DefeatReason.None;
+                OnRunOutcomeChanged?.Invoke(BuildRunSummary(currentDate, dayNumber, portfolioMarketValue));
+            }
+
+            var emiEvent = new MonthlyEmiEvent(
+                currentDate,
+                interestCovered,
+                _financials.OutstandingLoan,
+                paid: true,
+                overdueTotalUsd: 0.0d,
+                consecutiveMissedEmis: 0,
+                moodPenaltyApplied: 0);
+            OnEmiProcessed?.Invoke(emiEvent);
+
+            string msg = _financials.OutstandingLoan <= 0.0d
+                ? $"Paid ${applied:N2} (${interestCovered:N2} interest + ${extraPrincipal:N2} principal). Medical loan fully paid off!"
+                : (extraPrincipal > 0.0d
+                    ? $"Paid ${applied:N2} (${interestCovered:N2} EMI interest + ${extraPrincipal:N2} extra principal). Remaining loan: ${_financials.OutstandingLoan:N2}."
+                    : $"Paid Minimum EMI of ${interestCovered:N2}. Remaining loan: ${_financials.OutstandingLoan:N2}.");
+
+            var result = new MonthlyLoanPaymentResult(
+                true,
+                false,
+                msg,
+                totalPaidUsd: applied,
+                interestPaidUsd: interestCovered,
+                extraPrincipalPaidUsd: extraPrincipal,
+                capitalizedInterestUsd: 0.0d,
+                newCashUsd: _financials.AvailableCash,
+                newRemainingLoanUsd: _financials.OutstandingLoan,
+                consecutiveMissedEmis: 0,
+                runOutcome: _survivalState.RunOutcome,
+                defeatReason: _survivalState.DefeatReason);
+            OnMonthlyLoanPaymentResolved?.Invoke(result);
+            return result;
+        }
+
+        public MonthlyLoanPaymentResult DeferMonthlyLoanPayment(
+            DateTime currentDate,
+            int dayNumber,
+            double portfolioMarketValue)
+        {
+            if (!_survivalState.IsMonthlyLoanPaymentDue || _survivalState.PendingLoanMinimumEmi <= 0.0d)
+            {
+                return new MonthlyLoanPaymentResult(false, true, "No monthly loan payment is currently due.");
+            }
+
+            double unpaidInterest = MathUtil.Round2(_survivalState.PendingLoanMinimumEmi);
+            _financials.OutstandingLoan = MathUtil.Round2(_financials.OutstandingLoan + unpaidInterest);
+            _financials.MissedEmiCount++;
+            _survivalState.IsMonthlyLoanPaymentDue = false;
+            _survivalState.PendingLoanMinimumEmi = 0.0d;
+
+            EvaluateDefeatConditions(currentDate, dayNumber, portfolioMarketValue);
+
+            var emiEvent = new MonthlyEmiEvent(
+                currentDate,
+                unpaidInterest,
+                _financials.OutstandingLoan,
+                paid: false,
+                overdueTotalUsd: _financials.OverdueEmiAmount,
+                consecutiveMissedEmis: _financials.MissedEmiCount,
+                moodPenaltyApplied: 0);
+            OnEmiProcessed?.Invoke(emiEvent);
+
+            string msg = _survivalState.RunOutcome == RunOutcomeState.Defeat && _survivalState.DefeatReason == DefeatReason.LoanDefault
+                ? $"Deferred ${unpaidInterest:N2} interest. Missed EMI {_financials.MissedEmiCount}/{_settings.MaxMissedEmisBeforeDefeat} - Loan Default!"
+                : $"Deferred payment. Added ${unpaidInterest:N2} unpaid interest to loan (Missed EMI {_financials.MissedEmiCount}/{_settings.MaxMissedEmisBeforeDefeat}).";
+
+            var result = new MonthlyLoanPaymentResult(
+                true,
+                true,
+                msg,
+                totalPaidUsd: 0.0d,
+                interestPaidUsd: 0.0d,
+                extraPrincipalPaidUsd: 0.0d,
+                capitalizedInterestUsd: unpaidInterest,
+                newCashUsd: _financials.AvailableCash,
+                newRemainingLoanUsd: _financials.OutstandingLoan,
+                consecutiveMissedEmis: _financials.MissedEmiCount,
+                runOutcome: _survivalState.RunOutcome,
+                defeatReason: _survivalState.DefeatReason);
+            OnMonthlyLoanPaymentResolved?.Invoke(result);
+            return result;
         }
 
         public HouseholdActionResult PayOverdueBill()
@@ -428,27 +580,45 @@ namespace StockSim.Core.Household
             return new HouseholdActionResult(true, $"Spent quality time with {target} (+{boost} mood).");
         }
 
+        public static bool IsLiveTradingHours(bool isWeekday, double inGameSeconds)
+        {
+            return isWeekday
+                && inGameSeconds >= GameClock.MarketOpenSeconds - 1e-7d
+                && inGameSeconds < GameClock.MarketCloseSeconds - 1e-7d;
+        }
+
+        public int GetQualityTimeDurationMinutes(bool isWeekday, double inGameSeconds)
+        {
+            int hours = IsLiveTradingHours(isWeekday, inGameSeconds)
+                ? Math.Max(1, _settings.QualityTimeTradingHours)
+                : Math.Max(1, _settings.QualityTimeNonTradingHours);
+            return hours * 60;
+        }
+
         public HouseholdActionResult CanSpendTimeWithWife(double currentInGameSeconds)
         {
-            bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
-            if (isAfter4PM && _survivalState.EveningQualityTimeSlotUsed)
+            if (_survivalState.DailyQualityTimeUsed || _survivalState.WifeUsesToday >= _settings.MaxFamilyTimePerMemberPerDay)
             {
-                return new HouseholdActionResult(false, "Too tired for another long session tonight - try tomorrow");
-            }
-            if (_survivalState.WifeUsesToday >= _settings.MaxFamilyTimePerMemberPerDay)
-            {
-                return new HouseholdActionResult(false, "Already spent quality time with Wife today - try tomorrow");
+                return new HouseholdActionResult(false, "Already spent quality time today - try tomorrow");
             }
             return new HouseholdActionResult(true, "Available.");
         }
 
         public HouseholdActionResult RecordSpendTimeWithWife(double currentInGameSeconds)
         {
+            return RecordSpendTimeWithWife(isWeekday: true, currentInGameSeconds);
+        }
+
+        public HouseholdActionResult RecordSpendTimeWithWife(bool isWeekday, double currentInGameSeconds)
+        {
             HouseholdActionResult check = CanSpendTimeWithWife(currentInGameSeconds);
             if (!check.Success) return check;
 
+            int mins = GetQualityTimeDurationMinutes(isWeekday, currentInGameSeconds);
+            string durLabel = mins <= 60 ? "1 hr" : $"{mins / 60} hrs";
             bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
             _survivalState.IncrementFamilyTimeUse(FamilyMember.Wife);
+            _survivalState.DailyQualityTimeUsed = true;
             if (isAfter4PM)
             {
                 _survivalState.EveningQualityTimeSlotUsed = true;
@@ -459,37 +629,38 @@ namespace StockSim.Core.Household
             _familyMood.ApplyDelta(FamilyMember.Wife, wifeBoost);
             _familyMood.ApplyDelta(FamilyMember.Father, fatherBoost);
             OnFamilyTimeCompleted?.Invoke(FamilyMember.Wife, wifeBoost);
-            return new HouseholdActionResult(true, $"Spent 2 hrs with Wife (+{wifeBoost} Wife, +{fatherBoost} Father).");
+            return new HouseholdActionResult(true, $"Spent {durLabel} with Wife (+{wifeBoost} Wife, +{fatherBoost} Father).");
         }
 
         public int GetPlayWithDaughterDurationMinutes(double currentInGameSeconds)
         {
-            return currentInGameSeconds < GameClock.MarketCloseSeconds - 1e-7d
-                ? Math.Max(15, _settings.PlayWithDaughterDayMinutes)
-                : Math.Max(15, _settings.PlayWithDaughterEveningMinutes);
+            return GetQualityTimeDurationMinutes(isWeekday: true, currentInGameSeconds);
         }
 
         public HouseholdActionResult CanPlayWithDaughter(double currentInGameSeconds)
         {
-            bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
-            if (isAfter4PM && _survivalState.EveningQualityTimeSlotUsed)
+            if (_survivalState.DailyQualityTimeUsed || _survivalState.DaughterUsesToday >= _settings.MaxFamilyTimePerMemberPerDay)
             {
-                return new HouseholdActionResult(false, "Too tired for another long session tonight - try tomorrow");
-            }
-            if (_survivalState.DaughterUsesToday >= _settings.MaxFamilyTimePerMemberPerDay)
-            {
-                return new HouseholdActionResult(false, "Already played with Daughter today - try tomorrow");
+                return new HouseholdActionResult(false, "Already spent quality time today - try tomorrow");
             }
             return new HouseholdActionResult(true, "Available.");
         }
 
         public HouseholdActionResult RecordPlayWithDaughter(double currentInGameSeconds)
         {
+            return RecordPlayWithDaughter(isWeekday: true, currentInGameSeconds);
+        }
+
+        public HouseholdActionResult RecordPlayWithDaughter(bool isWeekday, double currentInGameSeconds)
+        {
             HouseholdActionResult check = CanPlayWithDaughter(currentInGameSeconds);
             if (!check.Success) return check;
 
+            int mins = GetQualityTimeDurationMinutes(isWeekday, currentInGameSeconds);
+            string durLabel = mins <= 60 ? "1 hr" : $"{mins / 60} hrs";
             bool isAfter4PM = currentInGameSeconds >= GameClock.MarketCloseSeconds - 1e-7d;
             _survivalState.IncrementFamilyTimeUse(FamilyMember.Daughter);
+            _survivalState.DailyQualityTimeUsed = true;
             if (isAfter4PM)
             {
                 _survivalState.EveningQualityTimeSlotUsed = true;
@@ -500,7 +671,7 @@ namespace StockSim.Core.Household
             _familyMood.ApplyDelta(FamilyMember.Daughter, daughterBoost);
             _familyMood.ApplyDelta(FamilyMember.Father, fatherBoost);
             OnFamilyTimeCompleted?.Invoke(FamilyMember.Daughter, daughterBoost);
-            return new HouseholdActionResult(true, $"Played with Daughter (+{daughterBoost} Daughter, +{fatherBoost} Father).");
+            return new HouseholdActionResult(true, $"Played {durLabel} with Daughter (+{daughterBoost} Daughter, +{fatherBoost} Father).");
         }
 
         public HouseholdActionResult CanBookEveningFamilyTime(bool isWeekday, double currentInGameSeconds)
@@ -783,31 +954,6 @@ namespace StockSim.Core.Household
                 _familyMood.ApplyBoost(-penalty);
             }
             return new MonthlyBillEvent(date, billAmount, false, _financials.OverdueBillAmount, _financials.MissedBillCount, penalty);
-        }
-
-        private MonthlyEmiEvent ProcessMonthlyEmi(DateTime date)
-        {
-            double emiAmount = MathUtil.Round2(_financials.OutstandingLoan * _settings.MonthlyLoanInterestRate);
-
-            if (_financials.AvailableCash + 1e-9d >= emiAmount)
-            {
-                _financials.AvailableCash -= emiAmount;
-                _financials.TotalEmiPaidUsd += emiAmount;
-                if (_financials.OverdueEmiAmount <= 0.0d)
-                {
-                    _financials.MissedEmiCount = 0;
-                }
-                return new MonthlyEmiEvent(date, emiAmount, _financials.OutstandingLoan, true, _financials.OverdueEmiAmount, _financials.MissedEmiCount, 0);
-            }
-
-            _financials.OverdueEmiAmount += emiAmount;
-            _financials.MissedEmiCount++;
-            int penalty = Math.Max(0, _settings.MissedEmiMoodPenalty);
-            if (penalty > 0)
-            {
-                _familyMood.ApplyBoost(-penalty);
-            }
-            return new MonthlyEmiEvent(date, emiAmount, _financials.OutstandingLoan, false, _financials.OverdueEmiAmount, _financials.MissedEmiCount, penalty);
         }
 
         private void EvaluateDefeatConditions(DateTime date, int dayNumber, double portfolioMarketValue)

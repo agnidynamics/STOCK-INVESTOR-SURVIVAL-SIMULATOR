@@ -70,7 +70,7 @@ namespace StockSim.Data
         [SerializeField] private double monthlyBillMaxUsd = 100.00d;
         [SerializeField] private int maxMissedBillsBeforeDefeat = 2;
         [SerializeField] private double monthlyLoanInterestRate = 0.04d;
-        [SerializeField] private int maxMissedEmisBeforeDefeat = 2;
+        [SerializeField] private int maxMissedEmisBeforeDefeat = 4;
         [SerializeField] private int dailyMoodDecay = 3;
         [SerializeField] private int missedBillMoodPenalty = 8;
         [SerializeField] private int missedEmiMoodPenalty = 10;
@@ -150,6 +150,10 @@ namespace StockSim.Data
         [SerializeField] private int companyCatalystWeeklyMax = 2;
         [SerializeField] private double companyCatalystDailyChance = 0.30d;
         [SerializeField] private double breakingCompanyCatalystChance = 0.25d;
+
+        [Header("Sprint 3C-2: 1/Day Quality Time (SDD v1.4)")]
+        [SerializeField] private int qualityTimeTradingHours = 1;
+        [SerializeField] private int qualityTimeNonTradingHours = 3;
 
         public RiskTierBalanceData SafeTier => safeTier;
         public RiskTierBalanceData SteadyTier => steadyTier;
@@ -253,6 +257,8 @@ namespace StockSim.Data
         public int CompanyCatalystWeeklyMax => companyCatalystWeeklyMax;
         public double CompanyCatalystDailyChance => companyCatalystDailyChance;
         public double BreakingCompanyCatalystChance => breakingCompanyCatalystChance;
+        public int QualityTimeTradingHours => qualityTimeTradingHours;
+        public int QualityTimeNonTradingHours => qualityTimeNonTradingHours;
 
         public void ApplySddDefaults()
         {
@@ -291,7 +297,7 @@ namespace StockSim.Data
             monthlyBillMaxUsd = 100.00d;
             maxMissedBillsBeforeDefeat = 2;
             monthlyLoanInterestRate = 0.04d;
-            maxMissedEmisBeforeDefeat = 2;
+            maxMissedEmisBeforeDefeat = 4;
             dailyMoodDecay = 3;
             missedBillMoodPenalty = 8;
             missedEmiMoodPenalty = 10;
@@ -373,6 +379,9 @@ namespace StockSim.Data
             companyCatalystWeeklyMax = 2;
             companyCatalystDailyChance = 0.30d;
             breakingCompanyCatalystChance = 0.25d;
+            maxMissedEmisBeforeDefeat = 4;
+            qualityTimeTradingHours = 1;
+            qualityTimeNonTradingHours = 3;
         }
 
         public MarketBalanceSettings ToCoreSettings()
@@ -480,7 +489,9 @@ namespace StockSim.Data
                 CompanyCatalystWeeklyMin = companyCatalystWeeklyMin,
                 CompanyCatalystWeeklyMax = companyCatalystWeeklyMax,
                 CompanyCatalystDailyChance = companyCatalystDailyChance,
-                BreakingCompanyCatalystChance = breakingCompanyCatalystChance
+                BreakingCompanyCatalystChance = breakingCompanyCatalystChance,
+                QualityTimeTradingHours = qualityTimeTradingHours,
+                QualityTimeNonTradingHours = qualityTimeNonTradingHours
             };
         }
     }

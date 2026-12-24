@@ -162,7 +162,7 @@ namespace StockSim.Tests.EditMode
             Assert.IsTrue(session.Survival.CanBookEveningFamilyTime(true, 59399.0d).Success, "4:29:59 PM must be allowed.");
             Assert.IsFalse(session.Survival.CanBookEveningFamilyTime(true, 59400.0d).Success, "4:30:00 PM exact must be locked.");
 
-            // Advance to 4:10 PM (58200s) -> Spend Time with Wife (2 hrs) consumes the 1 Evening Quality-Time Slot
+            // Advance to 4:10 PM (58200s) -> Spend Time with Wife consumes the 1/day Quality-Time slot (3 hrs outside trading hours)
             session.AdvanceClockBySeconds(58200.0d - session.Clock.InGameSeconds, allowAutoRollover: false);
             int wifeBefore = session.FamilyMood.Wife;
             int fatherBefore = session.FamilyMood.Father;
@@ -171,12 +171,13 @@ namespace StockSim.Tests.EditMode
             Assert.IsTrue(wifeRes.Success);
             Assert.AreEqual(wifeBefore + session.Settings.SpendTimeWithWifeMoodBoost, session.FamilyMood.Wife);
             Assert.AreEqual(fatherBefore + session.Settings.SpendTimeWithWifeFatherBoost, session.FamilyMood.Father);
+            Assert.IsTrue(session.SurvivalState.DailyQualityTimeUsed);
             Assert.IsTrue(session.SurvivalState.EveningQualityTimeSlotUsed);
 
-            // Play with Daughter after 4:00 PM must now be blocked with the tired message
+            // Play with Daughter must now be blocked for the rest of the day (SDD v1.4 1/day rule)
             HouseholdActionResult daughterRes = session.PlayWithDaughter();
             Assert.IsFalse(daughterRes.Success);
-            StringAssert.Contains("Too tired", daughterRes.Message);
+            StringAssert.Contains("Already spent quality time today", daughterRes.Message);
 
             // Next morning resets slot cleanly; verify Evening Family Time booked before 4:30 PM gives +1..+2 to all 3
             session.SleepToNextMorning();

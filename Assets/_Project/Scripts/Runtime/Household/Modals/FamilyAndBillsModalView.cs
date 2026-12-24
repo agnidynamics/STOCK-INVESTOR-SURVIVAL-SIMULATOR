@@ -276,13 +276,17 @@ namespace StockSim.Runtime.Household.Modals
             UpdateMoodRow(wifeMoodFill, wifeMoodText, "Wife", mood.Wife);
             UpdateMoodRow(daughterMoodFill, daughterMoodText, "Daughter", mood.Daughter);
 
+            // Dynamic 1-person-per-day Quality Time duration (1 hr trading, 3 hrs non-trading/weekends)
+            int qMins = survival.GetQualityTimeDurationMinutes(isWeekday, nowSec);
+            string qDur = qMins <= 60 ? "1 hr" : $"{qMins / 60} hrs";
+
             // Action 1: Spend Time with Wife
             HouseholdActionResult wifeCheck = survival.CanSpendTimeWithWife(nowSec);
             if (wifeTimeButton != null) wifeTimeButton.interactable = wifeCheck.Success;
             if (wifeTimeTitleText != null) wifeTimeTitleText.text = "Spend Time with Wife";
             if (wifeTimeDescText != null)
             {
-                wifeTimeDescText.text = $"$0  |  Skips 2 hrs  |  +{sim.Settings.SpendTimeWithWifeMoodBoost} Wife, +{sim.Settings.SpendTimeWithWifeFatherBoost} Father";
+                wifeTimeDescText.text = $"$0  |  Skips {qDur}  |  +{sim.Settings.SpendTimeWithWifeMoodBoost} Wife, +{sim.Settings.SpendTimeWithWifeFatherBoost} Father";
             }
             if (wifeTimeStatusText != null)
             {
@@ -292,13 +296,11 @@ namespace StockSim.Runtime.Household.Modals
 
             // Action 2: Play with Daughter
             HouseholdActionResult daughterCheck = survival.CanPlayWithDaughter(nowSec);
-            int dMins = survival.GetPlayWithDaughterDurationMinutes(nowSec);
-            string dDur = dMins >= 120 ? "2 hrs" : "1 hr";
             if (daughterTimeButton != null) daughterTimeButton.interactable = daughterCheck.Success;
             if (daughterTimeTitleText != null) daughterTimeTitleText.text = "Play with Daughter";
             if (daughterTimeDescText != null)
             {
-                daughterTimeDescText.text = $"$0  |  Skips {dDur}  |  +{sim.Settings.PlayWithDaughterMoodBoost} Daughter, +{sim.Settings.PlayWithDaughterFatherBoost} Father";
+                daughterTimeDescText.text = $"$0  |  Skips {qDur}  |  +{sim.Settings.PlayWithDaughterMoodBoost} Daughter, +{sim.Settings.PlayWithDaughterFatherBoost} Father";
             }
             if (daughterTimeStatusText != null)
             {
@@ -342,7 +344,7 @@ namespace StockSim.Runtime.Household.Modals
                 }
                 else
                 {
-                    familyFeedbackText.text = "Tip: After 4:00 PM, Wife (2 hrs) and Daughter (2 hrs) share 1 Evening Quality-Time Slot.";
+                    familyFeedbackText.text = "Tip: Pick 1 person per day (Wife OR Daughter). Takes 1 hr during trading hours (10 AM - 4 PM) or 3 hrs outside trading hours.";
                     familyFeedbackText.color = InvestorProTheme.TextMuted;
                 }
             }
@@ -458,9 +460,7 @@ namespace StockSim.Runtime.Household.Modals
 
             if (nextBillDueText != null)
             {
-                DateTime next5 = GetNextMonthlyOccurrence(today, 5);
-                nextBillDueText.text =
-                    $"Next Bill ({next5.ToString("MMM dd", CultureInfo.InvariantCulture)}): ~${sim.Settings.MonthlyBillMinUsd:N0} - ${sim.Settings.MonthlyBillMaxUsd:N0}";
+                nextBillDueText.text = "Household bills arrive on the 5th of each month.";
             }
 
             if (estDividendsText != null)

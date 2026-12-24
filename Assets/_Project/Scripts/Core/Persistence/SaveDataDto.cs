@@ -21,9 +21,12 @@ namespace StockSim.Core.Persistence
         public FamilyMoodDto FamilyMood { get; set; } = new FamilyMoodDto();
         public List<string> PurchasedItemIds { get; set; } = new List<string>();
         public DailyFamilyTimeUsesDto DailyFamilyTimeUses { get; set; } = new DailyFamilyTimeUsesDto();
+        public bool DailyQualityTimeUsed { get; set; }
         public bool EveningQualityTimeSlotUsed { get; set; }
         public bool EveningFamilyTimeBooked { get; set; }
         public bool EveningFamilyTimeCompletedToday { get; set; }
+        public bool IsMonthlyLoanPaymentDue { get; set; }
+        public double PendingLoanMinimumEmi { get; set; }
         public int DaughterCalmUntilDay { get; set; }
         public double DaughterCalmUntilSeconds { get; set; }
         public double DaughterNextInterruptAtSeconds { get; set; } = -1.0d;

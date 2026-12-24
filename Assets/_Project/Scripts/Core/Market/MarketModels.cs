@@ -102,7 +102,7 @@ namespace StockSim.Core.Market
         public int MaxMissedBillsBeforeDefeat { get; set; } = 2;
 
         public double MonthlyLoanInterestRate { get; set; } = 0.04d;
-        public int MaxMissedEmisBeforeDefeat { get; set; } = 2;
+        public int MaxMissedEmisBeforeDefeat { get; set; } = 4;
 
         public int DailyMoodDecay { get; set; } = 3;
         public int MissedBillMoodPenalty { get; set; } = 8;
@@ -185,6 +185,10 @@ namespace StockSim.Core.Market
         public int CompanyCatalystWeeklyMax { get; set; } = 2;
         public double CompanyCatalystDailyChance { get; set; } = 0.30d;
         public double BreakingCompanyCatalystChance { get; set; } = 0.25d;
+
+        // Sprint 3C-2: 1/Day Quality Time (SDD v1.4 §8.3)
+        public int QualityTimeTradingHours { get; set; } = 1;
+        public int QualityTimeNonTradingHours { get; set; } = 3;
 
         public RiskTierBalance GetTierBalance(RiskTier tier)
         {

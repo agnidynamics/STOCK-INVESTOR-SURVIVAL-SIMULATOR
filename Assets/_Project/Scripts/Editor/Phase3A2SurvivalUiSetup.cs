@@ -106,6 +106,7 @@ namespace StockSim.Editor
                     "WeekendOutingModalPanel",
                     "ShopModalPanel",
                     "MorningStatementModalPanel",
+                    "MonthlyLoanPaymentModalPanel",
                     "FamilyDialogueModalPanel",
                     "DaughterInterruptionModalPanel",
                     "OutcomeModalPanel",
@@ -122,6 +123,7 @@ namespace StockSim.Editor
                 WeekendOutingModalView outingModal = BuildWeekendOutingModal(root.transform);
                 ShopModalView shopModal = BuildShopModal(root.transform);
                 MorningStatementModalView morningModal = BuildMorningStatementModal(root.transform);
+                MonthlyLoanPaymentModalView monthlyLoanModal = BuildMonthlyLoanPaymentModal(root.transform);
                 FamilyDialogueModalView dialogueModal = BuildFamilyDialogueModal(root.transform);
                 DaughterInterruptionModalView daughterInterruptModal = BuildDaughterInterruptionModal(root.transform);
                 OutcomeModalView outcomeModal = BuildOutcomeModal(root.transform);
@@ -184,6 +186,7 @@ namespace StockSim.Editor
                 so.FindProperty("weekendOutingModal").objectReferenceValue = outingModal;
                 so.FindProperty("shopModal").objectReferenceValue = shopModal;
                 so.FindProperty("morningStatementModal").objectReferenceValue = morningModal;
+                so.FindProperty("monthlyLoanPaymentModal").objectReferenceValue = monthlyLoanModal;
                 so.FindProperty("familyDialogueModal").objectReferenceValue = dialogueModal;
                 so.FindProperty("daughterInterruptionModal").objectReferenceValue = daughterInterruptModal;
                 so.FindProperty("outcomeModal").objectReferenceValue = outcomeModal;
@@ -426,9 +429,9 @@ namespace StockSim.Editor
             asVlg.childControlHeight = false;
             asVlg.childForceExpandWidth = true;
 
-            BuildFamilyActionCard("WifeTimeCard", actionsStack.transform, "Spend Time with Wife", "$0 | Skips 2 hrs", "Start",
+            BuildFamilyActionCard("WifeTimeCard", actionsStack.transform, "Spend Time with Wife", "$0 | Skips 3 hrs", "Start",
                 out Button wifeTimeBtn, out TMP_Text wifeTimeTitle, out TMP_Text wifeTimeDesc, out TMP_Text wifeTimeStatus);
-            BuildFamilyActionCard("DaughterTimeCard", actionsStack.transform, "Play with Daughter", "$0 | Skips 1 hr", "Start",
+            BuildFamilyActionCard("DaughterTimeCard", actionsStack.transform, "Play with Daughter", "$0 | Skips 3 hrs", "Start",
                 out Button daughterTimeBtn, out TMP_Text daughterTimeTitle, out TMP_Text daughterTimeDesc, out TMP_Text daughterTimeStatus);
             BuildFamilyActionCard("EveningFamilyCard", actionsStack.transform, "Evening Family Time (5:00 PM - 11:00 PM)", "$0 | Book before 4:30 PM", "Book",
                 out Button eveningFamilyBtn, out TMP_Text eveningFamilyTitle, out TMP_Text eveningFamilyDesc, out TMP_Text eveningFamilyStatus);
@@ -461,7 +464,7 @@ namespace StockSim.Editor
             BuildOutingTierCard("OutingMovieCard", outingRow.transform, "Movie & Dinner", "$110", "+12 Father | +16 Wife | +15 Daughter", out Button outingMovieBtn, out TMP_Text outingMovieStatus);
             BuildOutingTierCard("OutingMallCard", outingRow.transform, "Shopping Mall & Treat", "$220", "+16 Father | +22 Wife | +22 Daughter", out Button outingMallBtn, out TMP_Text outingMallStatus);
 
-            TMP_Text famFeedback = CreateText("FamilyFeedbackText", familyPanel.transform, "Tip: After 4:00 PM, Wife (2 hrs) and Daughter (2 hrs) share 1 Evening Quality-Time Slot.", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            TMP_Text famFeedback = CreateText("FamilyFeedbackText", familyPanel.transform, "Tip: Pick 1 person per day (Wife OR Daughter). Takes 1 hr during trading hours (10 AM - 4 PM) or 3 hrs outside trading hours.", 14f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
             SetBottomLeftRect(famFeedback.rectTransform, 2f, 4f, 960f, 28f);
 
             // ==================== TAB 2: LOAN & BILLS ====================
@@ -543,10 +546,16 @@ namespace StockSim.Editor
             Image billsBox = CreateCardBox("BillsDividendsSection", loanPanel.transform, 0f, -382f, 0f, 164f, InvestorProTheme.BarNavy);
             TMP_Text billsHdr = CreateText("BillsHdr", billsBox.transform, "UPCOMING BILLS & DIVIDENDS", 14f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
             SetTopLeftRect(billsHdr.rectTransform, 22f, -14f, 400f, 22f);
-            TMP_Text nextBillTxt = CreateText("NextBillDueText", billsBox.transform, "Next Bill (Jul 05): ~$50 - $100", 18f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(nextBillTxt.rectTransform, 22f, -46f, 450f, 28f);
-            TMP_Text estDivTxt = CreateText("EstDividendsText", billsBox.transform, "Est. Dividends (Jul 01): +$0.00/mo", 18f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(estDivTxt.rectTransform, 480f, -46f, 450f, 28f);
+            TMP_Text nextBillTxt = CreateText("NextBillDueText", billsBox.transform, "Household bills arrive on the 5th of each month.", 17f, FontStyles.Normal, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            nextBillTxt.enableAutoSizing = true;
+            nextBillTxt.fontSizeMin = 13f;
+            nextBillTxt.fontSizeMax = 17f;
+            SetTopLeftRect(nextBillTxt.rectTransform, 22f, -46f, 470f, 28f);
+            TMP_Text estDivTxt = CreateText("EstDividendsText", billsBox.transform, "Est. Dividends (Jul 01): +$0.00/mo", 17f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineLeft);
+            estDivTxt.enableAutoSizing = true;
+            estDivTxt.fontSizeMin = 13f;
+            estDivTxt.fontSizeMax = 17f;
+            SetTopLeftRect(estDivTxt.rectTransform, 504f, -46f, 430f, 28f);
 
             Image overdueBillBg = CreateCardBox("OverdueBillBanner", billsBox.transform, 22f, -92f, -44f, 48f, InvestorProTheme.NegativePillBg);
             TMP_Text overdueBillTxt = CreateText("OverdueBillText", overdueBillBg.transform, "OVERDUE BILL: $75.00", 16f, FontStyles.Bold, InvestorProTheme.NegativeRed, TextAlignmentOptions.MidlineLeft);
@@ -671,13 +680,20 @@ namespace StockSim.Editor
             SetTopLeftRect(titleTxt.rectTransform, 22f, -12f, 600f, 28f);
 
             descTxt = CreateText("Desc", bg.transform, desc, 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
-            SetTopLeftRect(descTxt.rectTransform, 22f, -44f, 540f, 24f);
+            descTxt.enableAutoSizing = true;
+            descTxt.fontSizeMin = 11.5f;
+            descTxt.fontSizeMax = 15f;
+            descTxt.textWrappingMode = TextWrappingModes.NoWrap;
+            SetTopLeftRect(descTxt.rectTransform, 22f, -44f, 480f, 24f);
 
             statusTxt = CreateText("Status", bg.transform, "Available", 14f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineRight);
-            statusTxt.rectTransform.anchorMin = new Vector2(0.45f, 0.5f);
+            statusTxt.enableAutoSizing = true;
+            statusTxt.fontSizeMin = 10.5f;
+            statusTxt.fontSizeMax = 14f;
+            statusTxt.rectTransform.anchorMin = new Vector2(0.54f, 0.5f);
             statusTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             statusTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
-            statusTxt.rectTransform.anchoredPosition = new Vector2(-176f, 0f);
+            statusTxt.rectTransform.anchoredPosition = new Vector2(-172f, 0f);
             statusTxt.rectTransform.sizeDelta = new Vector2(0f, 44f);
 
             actionBtn = CreateCompactButton("ActionBtn", bg.transform, btnLabel, 136f, 44f, InvestorProTheme.AccentCyan, InvestorProTheme.TextPrimary, 16f, out _, out _);
@@ -1062,6 +1078,183 @@ namespace StockSim.Editor
 
             modal.SetActive(false);
             return view;
+        }
+
+        private static MonthlyLoanPaymentModalView BuildMonthlyLoanPaymentModal(Transform parent)
+        {
+            GameObject modal = CreateModalShell("MonthlyLoanPaymentModalPanel", parent, new Vector2(960f, 690f), out Image card, out _);
+            AddTopAccent(card.transform, InvestorProTheme.WarningAmber);
+
+            // Non-dismissible header badge
+            Image badgeBg = CreateRoundedImage("Badge", card.transform, InvestorProTheme.BadgeSteadyBg, _pillSprite);
+            SetTopLeftRect(badgeBg.rectTransform, 32f, -24f, 250f, 28f);
+            TMP_Text badgeTxt = CreateText("Text", badgeBg.transform, "MONTHLY PAYMENT DUE", 13f, FontStyles.Bold, InvestorProTheme.WarningAmber, TextAlignmentOptions.Center);
+            StretchFull(badgeTxt.rectTransform);
+
+            TMP_Text dateSubTxt = CreateText("DateSubtitle", card.transform, "Wed, Jun 25, 2025  |  6:00 AM  (Day 24)", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            dateSubTxt.rectTransform.anchorMin = new Vector2(0.45f, 1f);
+            dateSubTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            dateSubTxt.rectTransform.pivot = new Vector2(1f, 1f);
+            dateSubTxt.rectTransform.anchoredPosition = new Vector2(-32f, -24f);
+            dateSubTxt.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            TMP_Text titleTxt = CreateText("Title", card.transform, "Monthly Loan Payment Due", 30f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(titleTxt.rectTransform, 32f, -62f, 896f, 40f);
+
+            TMP_Text subTxt = CreateText("Subtitle", card.transform, "Choose how much to pay today (minimum 4% monthly interest, or add extra principal) or defer.", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(subTxt.rectTransform, 32f, -100f, 896f, 24f);
+
+            // 4-Tile Balance Summary Strip
+            GameObject statsRow = CreateRect("BalancesRow", card.transform);
+            RectTransform srRt = statsRow.GetComponent<RectTransform>();
+            srRt.anchorMin = new Vector2(0f, 1f);
+            srRt.anchorMax = new Vector2(1f, 1f);
+            srRt.pivot = new Vector2(0.5f, 1f);
+            srRt.anchoredPosition = new Vector2(0f, -138f);
+            srRt.sizeDelta = new Vector2(-64f, 82f);
+            var srHlg = statsRow.AddComponent<HorizontalLayoutGroup>();
+            srHlg.spacing = 12f;
+            srHlg.childControlWidth = true;
+            srHlg.childControlHeight = true;
+            srHlg.childForceExpandWidth = true;
+            srHlg.childForceExpandHeight = true;
+
+            TMP_Text cashValTxt = BuildLoanStatTile(statsRow.transform, "CashTile", "CURRENT CASH", "$5,000.00", InvestorProTheme.PositiveGreen);
+            TMP_Text loanValTxt = BuildLoanStatTile(statsRow.transform, "LoanTile", "OUTSTANDING LOAN", "$10,000.00", InvestorProTheme.TextPrimary);
+            TMP_Text minEmiValTxt = BuildLoanStatTile(statsRow.transform, "MinEmiTile", "MINIMUM EMI DUE (4%)", "$400.00", InvestorProTheme.WarningAmber);
+            TMP_Text strikesValTxt = BuildLoanStatTile(statsRow.transform, "StrikesTile", "MISSED EMI STRIKES", "0 / 4", InvestorProTheme.TextPrimary);
+
+            // Payment Controls Box
+            Image ctrlBox = CreateCardBox("PaymentControlsBox", card.transform, 32f, -236f, -64f, 118f, InvestorProTheme.BarNavy);
+            TMP_Text ctrlHdr = CreateText("CtrlHdr", ctrlBox.transform, "SELECT PAYMENT AMOUNT", 13f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(ctrlHdr.rectTransform, 20f, -12f, 400f, 20f);
+
+            GameObject ctrlRow = CreateRect("ControlsRow", ctrlBox.transform);
+            RectTransform crRt = ctrlRow.GetComponent<RectTransform>();
+            crRt.anchorMin = new Vector2(0f, 1f);
+            crRt.anchorMax = new Vector2(1f, 1f);
+            crRt.pivot = new Vector2(0f, 1f);
+            crRt.anchoredPosition = new Vector2(20f, -44f);
+            crRt.sizeDelta = new Vector2(-40f, 52f);
+            var crHlg = ctrlRow.AddComponent<HorizontalLayoutGroup>();
+            crHlg.spacing = 8f;
+            crHlg.childControlWidth = false;
+            crHlg.childControlHeight = true;
+
+            Button minusBtn = CreateCompactButton("MinusBtn", ctrlRow.transform, "-$50", 66f, 50f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            Image amtPill = CreateRoundedImage("AmountPill", ctrlRow.transform, InvestorProTheme.CardSlate, _pillSprite);
+            amtPill.GetComponent<RectTransform>().sizeDelta = new Vector2(154f, 50f);
+            amtPill.gameObject.AddComponent<LayoutElement>().preferredWidth = 154f;
+            TMP_Text amtValTxt = CreateText("AmountValue", amtPill.transform, "$400.00", 20f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.Center);
+            StretchFull(amtValTxt.rectTransform);
+            Button plusBtn = CreateCompactButton("PlusBtn", ctrlRow.transform, "+$50", 66f, 50f, InvestorProTheme.CardSlateAlt, InvestorProTheme.TextPrimary, 15f, out _, out _);
+            Button minEmiBtn = CreateCompactButton("MinEmiBtn", ctrlRow.transform, "Min EMI", 92f, 50f, InvestorProTheme.ChipInactive, InvestorProTheme.WarningAmber, 14f, out _, out _);
+            Button add100Btn = CreateCompactButton("Add100Btn", ctrlRow.transform, "+$100", 86f, 50f, InvestorProTheme.ChipInactive, InvestorProTheme.TextPrimary, 14f, out _, out _);
+            Button add500Btn = CreateCompactButton("Add500Btn", ctrlRow.transform, "+$500", 86f, 50f, InvestorProTheme.ChipInactive, InvestorProTheme.TextPrimary, 14f, out _, out _);
+            Button add1000Btn = CreateCompactButton("Add1000Btn", ctrlRow.transform, "+$1,000", 98f, 50f, InvestorProTheme.ChipInactive, InvestorProTheme.TextPrimary, 14f, out _, out _);
+            Button payFullBtn = CreateCompactButton("PayFullLoanBtn", ctrlRow.transform, "Pay Full Loan", 132f, 50f, InvestorProTheme.InfoBtnBg, InvestorProTheme.AccentCyanBright, 14f, out _, out _);
+
+            // Live Preview Strip
+            Image prevBox = CreateCardBox("LivePreviewBox", card.transform, 32f, -370f, -64f, 118f, InvestorProTheme.CardSlateAlt);
+            TMP_Text prevHdr = CreateText("PrevHdr", prevBox.transform, "LIVE PAYMENT PREVIEW", 13f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(prevHdr.rectTransform, 20f, -12f, 400f, 20f);
+
+            TMP_Text prevTotalTxt = CreateText("PreviewTotal", prevBox.transform, "Payment Total: $400.00", 18f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(prevTotalTxt.rectTransform, 20f, -38f, 340f, 28f);
+
+            TMP_Text prevBreakdownTxt = CreateText("PreviewBreakdown", prevBox.transform, "Interest Covered: $400.00  +  Extra Principal: $0.00", 15f, FontStyles.Normal, InvestorProTheme.TextMuted, TextAlignmentOptions.MidlineRight);
+            prevBreakdownTxt.enableAutoSizing = true;
+            prevBreakdownTxt.fontSizeMin = 12f;
+            prevBreakdownTxt.fontSizeMax = 15f;
+            prevBreakdownTxt.rectTransform.anchorMin = new Vector2(0.38f, 1f);
+            prevBreakdownTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            prevBreakdownTxt.rectTransform.pivot = new Vector2(1f, 1f);
+            prevBreakdownTxt.rectTransform.anchoredPosition = new Vector2(-20f, -38f);
+            prevBreakdownTxt.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            TMP_Text prevCashAfterTxt = CreateText("PreviewCashAfter", prevBox.transform, "Cash After Payment: $4,600.00", 17f, FontStyles.Bold, InvestorProTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetTopLeftRect(prevCashAfterTxt.rectTransform, 20f, -74f, 410f, 28f);
+
+            TMP_Text prevLoanAfterTxt = CreateText("PreviewLoanAfter", prevBox.transform, "Remaining Loan After: $10,000.00", 17f, FontStyles.Bold, InvestorProTheme.AccentCyanBright, TextAlignmentOptions.MidlineRight);
+            prevLoanAfterTxt.rectTransform.anchorMin = new Vector2(0.48f, 1f);
+            prevLoanAfterTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            prevLoanAfterTxt.rectTransform.pivot = new Vector2(1f, 1f);
+            prevLoanAfterTxt.rectTransform.anchoredPosition = new Vector2(-20f, -74f);
+            prevLoanAfterTxt.rectTransform.sizeDelta = new Vector2(0f, 28f);
+
+            // Warning Banner for Deferral
+            Image warnBox = CreateCardBox("DeferWarningBanner", card.transform, 32f, -504f, -64f, 54f, InvestorProTheme.NegativePillBg);
+            TMP_Text deferWarnTxt = CreateText("DeferWarningText", warnBox.transform, "Adds $400.00 unpaid interest to loan & counts as Missed EMI 1/4.", 15f, FontStyles.Bold, InvestorProTheme.NegativeRed, TextAlignmentOptions.Center);
+            deferWarnTxt.enableAutoSizing = true;
+            deferWarnTxt.fontSizeMin = 12f;
+            deferWarnTxt.fontSizeMax = 15f;
+            StretchPadding(deferWarnTxt.rectTransform, 18f, 8f);
+
+            // Confirm Hint
+            TMP_Text confirmHintTxt = CreateText("ConfirmHintText", card.transform, "Clears this month's EMI and resets missed strikes to 0.", 14f, FontStyles.Bold, InvestorProTheme.PositiveGreen, TextAlignmentOptions.MidlineRight);
+            confirmHintTxt.rectTransform.anchorMin = new Vector2(0.40f, 0f);
+            confirmHintTxt.rectTransform.anchorMax = new Vector2(1f, 0f);
+            confirmHintTxt.rectTransform.pivot = new Vector2(1f, 0f);
+            confirmHintTxt.rectTransform.anchoredPosition = new Vector2(-32f, 92f);
+            confirmHintTxt.rectTransform.sizeDelta = new Vector2(0f, 24f);
+
+            // Action Buttons (Non-dismissible: must Confirm or Defer)
+            Button deferBtn = CreateCompactButton("DeferPaymentBtn", card.transform, "Defer / Miss Payment", 300f, 56f, InvestorProTheme.SellRedBg, InvestorProTheme.TextPrimary, 18f, out _, out _);
+            SetBottomLeftRect(deferBtn.GetComponent<RectTransform>(), 32f, 26f, 300f, 56f);
+
+            Button confirmBtn = CreateCompactButton("ConfirmPaymentBtn", card.transform, "Confirm Payment", 340f, 56f, InvestorProTheme.BuyGreenBg, InvestorProTheme.TextPrimary, 19f, out _, out _);
+            SetBottomRightRect(confirmBtn.GetComponent<RectTransform>(), -32f, 26f, 340f, 56f);
+
+            var view = modal.AddComponent<MonthlyLoanPaymentModalView>();
+            var so = new SerializedObject(view);
+            so.FindProperty("badgeText").objectReferenceValue = badgeTxt;
+            so.FindProperty("dateSubtitleText").objectReferenceValue = dateSubTxt;
+            so.FindProperty("currentCashText").objectReferenceValue = cashValTxt;
+            so.FindProperty("outstandingLoanText").objectReferenceValue = loanValTxt;
+            so.FindProperty("minEmiDueText").objectReferenceValue = minEmiValTxt;
+            so.FindProperty("missedStrikesText").objectReferenceValue = strikesValTxt;
+            so.FindProperty("paymentAmountValueText").objectReferenceValue = amtValTxt;
+            so.FindProperty("minusButton").objectReferenceValue = minusBtn;
+            so.FindProperty("plusButton").objectReferenceValue = plusBtn;
+            so.FindProperty("minEmiButton").objectReferenceValue = minEmiBtn;
+            so.FindProperty("add100Button").objectReferenceValue = add100Btn;
+            so.FindProperty("add500Button").objectReferenceValue = add500Btn;
+            so.FindProperty("add1000Button").objectReferenceValue = add1000Btn;
+            so.FindProperty("payFullLoanButton").objectReferenceValue = payFullBtn;
+            so.FindProperty("previewTotalText").objectReferenceValue = prevTotalTxt;
+            so.FindProperty("previewBreakdownText").objectReferenceValue = prevBreakdownTxt;
+            so.FindProperty("previewCashAfterText").objectReferenceValue = prevCashAfterTxt;
+            so.FindProperty("previewLoanAfterText").objectReferenceValue = prevLoanAfterTxt;
+            so.FindProperty("confirmHintText").objectReferenceValue = confirmHintTxt;
+            so.FindProperty("deferWarningText").objectReferenceValue = deferWarnTxt;
+            so.FindProperty("confirmPaymentButton").objectReferenceValue = confirmBtn;
+            so.FindProperty("deferPaymentButton").objectReferenceValue = deferBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            modal.SetActive(false);
+            return view;
+        }
+
+        private static TMP_Text BuildLoanStatTile(Transform parent, string name, string label, string value, Color valueColor)
+        {
+            Image bg = CreateRoundedImage(name, parent, InvestorProTheme.BarNavy, _cardSprite);
+            TMP_Text lbl = CreateText("Label", bg.transform, label, 12f, FontStyles.Bold, InvestorProTheme.TextSubtle, TextAlignmentOptions.Center);
+            lbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            lbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            lbl.rectTransform.pivot = new Vector2(0.5f, 1f);
+            lbl.rectTransform.anchoredPosition = new Vector2(0f, -12f);
+            lbl.rectTransform.sizeDelta = new Vector2(-12f, 20f);
+
+            TMP_Text val = CreateText("Value", bg.transform, value, 22f, FontStyles.Bold, valueColor, TextAlignmentOptions.Center);
+            val.enableAutoSizing = true;
+            val.fontSizeMin = 15f;
+            val.fontSizeMax = 22f;
+            val.rectTransform.anchorMin = new Vector2(0f, 0f);
+            val.rectTransform.anchorMax = new Vector2(1f, 0f);
+            val.rectTransform.pivot = new Vector2(0.5f, 0f);
+            val.rectTransform.anchoredPosition = new Vector2(0f, 12f);
+            val.rectTransform.sizeDelta = new Vector2(-12f, 34f);
+            return val;
         }
 
         private static FamilyDialogueModalView BuildFamilyDialogueModal(Transform parent)

@@ -77,6 +77,8 @@ namespace StockSim.Runtime.Session
         public bool IsMarketOpen => CurrentMarketStatus == MarketStatus.MarketOpen;
         public bool AreAfterHoursActionsAvailable => ClockController.AreAfterHoursActionsAvailable;
         public bool CanBuyShares => IsMarketOpen;
+        public bool IsMonthlyLoanPaymentDue => _session != null && _session.SurvivalState.IsMonthlyLoanPaymentDue;
+        public double PendingLoanMinimumEmi => _session != null ? _session.SurvivalState.PendingLoanMinimumEmi : 0.0d;
 
         public bool CanSellShares(string companyId)
         {
@@ -104,6 +106,8 @@ namespace StockSim.Runtime.Session
         public event Action OnExitDeskRequested;
         public event Action<MonthlyBillEvent> OnBillProcessed;
         public event Action<MonthlyEmiEvent> OnEmiProcessed;
+        public event Action<MonthlyLoanPaymentDueEvent> OnMonthlyLoanPaymentDue;
+        public event Action<MonthlyLoanPaymentResult> OnMonthlyLoanPaymentResolved;
         public event Action<SleepRolloverSummary> OnSleepRolloverCompleted;
         public event Action<RunSummarySnapshot> OnDemoMilestoneReached;
         public event Action<RunSummarySnapshot> OnRunOutcomeChanged;
@@ -529,6 +533,40 @@ namespace StockSim.Runtime.Session
             return result;
         }
 
+        public MonthlyLoanPaymentResult ConfirmMonthlyLoanPayment(double paymentAmount)
+        {
+            if (_session == null)
+            {
+                return new MonthlyLoanPaymentResult(false, false, "Session not initialized.");
+            }
+
+            MonthlyLoanPaymentResult result = _session.ConfirmMonthlyLoanPayment(paymentAmount);
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+            }
+            return result;
+        }
+
+        public MonthlyLoanPaymentResult DeferMonthlyLoanPayment()
+        {
+            if (_session == null)
+            {
+                return new MonthlyLoanPaymentResult(false, true, "Session not initialized.");
+            }
+
+            MonthlyLoanPaymentResult result = _session.DeferMonthlyLoanPayment();
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+                OnFamilyMoodChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+            }
+            return result;
+        }
+
         public HouseholdActionResult SpendTimeWithWife()
         {
             if (_session == null) return new HouseholdActionResult(false, "Session not initialized.");
@@ -871,6 +909,8 @@ namespace StockSim.Runtime.Session
             _session.Clock.OnHourReached += HandleHourReached;
             _session.Survival.OnBillProcessed += HandleBillProcessed;
             _session.Survival.OnEmiProcessed += HandleEmiProcessed;
+            _session.Survival.OnMonthlyLoanPaymentDue += HandleMonthlyLoanPaymentDue;
+            _session.Survival.OnMonthlyLoanPaymentResolved += HandleMonthlyLoanPaymentResolved;
             _session.Survival.OnSleepRolloverCompleted += HandleSleepRolloverCompleted;
             _session.Survival.OnDemoMilestoneReached += HandleDemoMilestoneReached;
             _session.Survival.OnRunOutcomeChanged += HandleRunOutcomeChanged;
@@ -898,6 +938,8 @@ namespace StockSim.Runtime.Session
             _session.Clock.OnHourReached -= HandleHourReached;
             _session.Survival.OnBillProcessed -= HandleBillProcessed;
             _session.Survival.OnEmiProcessed -= HandleEmiProcessed;
+            _session.Survival.OnMonthlyLoanPaymentDue -= HandleMonthlyLoanPaymentDue;
+            _session.Survival.OnMonthlyLoanPaymentResolved -= HandleMonthlyLoanPaymentResolved;
             _session.Survival.OnSleepRolloverCompleted -= HandleSleepRolloverCompleted;
             _session.Survival.OnDemoMilestoneReached -= HandleDemoMilestoneReached;
             _session.Survival.OnRunOutcomeChanged -= HandleRunOutcomeChanged;
@@ -1036,6 +1078,18 @@ namespace StockSim.Runtime.Session
             {
                 OnFamilyMoodChanged?.Invoke();
             }
+        }
+
+        private void HandleMonthlyLoanPaymentDue(MonthlyLoanPaymentDueEvent evt)
+        {
+            OnMonthlyLoanPaymentDue?.Invoke(evt);
+        }
+
+        private void HandleMonthlyLoanPaymentResolved(MonthlyLoanPaymentResult result)
+        {
+            OnMonthlyLoanPaymentResolved?.Invoke(result);
+            OnPortfolioOrCashChanged?.Invoke();
+            OnFamilyMoodChanged?.Invoke();
         }
 
         private void HandleSleepRolloverCompleted(SleepRolloverSummary summary)

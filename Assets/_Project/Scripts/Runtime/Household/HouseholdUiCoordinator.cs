@@ -31,6 +31,7 @@ namespace StockSim.Runtime.Household
         [SerializeField] private WeekendOutingModalView weekendOutingModal;
         [SerializeField] private ShopModalView shopModal;
         [SerializeField] private MorningStatementModalView morningStatementModal;
+        [SerializeField] private MonthlyLoanPaymentModalView monthlyLoanPaymentModal;
         [SerializeField] private FamilyDialogueModalView familyDialogueModal;
         [SerializeField] private DaughterInterruptionModalView daughterInterruptionModal;
         [SerializeField] private OutcomeModalView outcomeModal;
@@ -47,6 +48,7 @@ namespace StockSim.Runtime.Household
         private bool _isSleepingTransition;
         private bool _suppressNextRolloverStatement;
         private RunSummarySnapshot _pendingOutcomeAfterStatement;
+        private MonthlyLoanPaymentDueEvent _pendingLoanDueAfterStatement;
         private SleepRolloverSummary _pendingRolloverAfterOuting;
         private DaughterInterruptionEvent _pendingDaughterInterrupt;
         private Vector3 _savedDaughterPos;
@@ -59,6 +61,7 @@ namespace StockSim.Runtime.Household
         public WeekendOutingModalView WeekendOutingModal => weekendOutingModal;
         public ShopModalView ShopModal => shopModal;
         public MorningStatementModalView MorningStatementModal => morningStatementModal;
+        public MonthlyLoanPaymentModalView MonthlyLoanPaymentModal => monthlyLoanPaymentModal;
         public FamilyDialogueModalView FamilyDialogueModal => familyDialogueModal;
         public DaughterInterruptionModalView DaughterInterruptionModal => daughterInterruptionModal;
         public OutcomeModalView OutcomeModal => outcomeModal;
@@ -69,6 +72,7 @@ namespace StockSim.Runtime.Household
             (weekendOutingModal != null && weekendOutingModal.IsOpen) ||
             (shopModal != null && shopModal.IsOpen) ||
             (morningStatementModal != null && morningStatementModal.IsOpen) ||
+            (monthlyLoanPaymentModal != null && monthlyLoanPaymentModal.IsOpen) ||
             (familyDialogueModal != null && familyDialogueModal.IsOpen) ||
             (daughterInterruptionModal != null && daughterInterruptionModal.IsOpen) ||
             (outcomeModal != null && outcomeModal.IsOpen);
@@ -99,6 +103,11 @@ namespace StockSim.Runtime.Household
 
             InitializeModals();
             Subscribe();
+
+            if (sessionController != null && sessionController.IsInitialized && sessionController.IsMonthlyLoanPaymentDue && monthlyLoanPaymentModal != null)
+            {
+                PresentMonthlyLoanPaymentModal(null);
+            }
         }
 
         private void OnDestroy()
@@ -176,6 +185,7 @@ namespace StockSim.Runtime.Household
             weekendOutingModal?.Initialize(HandleWeekendOutingContinue);
             shopModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
             morningStatementModal?.Initialize(sessionController, HandleMorningStatementContinue);
+            monthlyLoanPaymentModal?.Initialize(sessionController, HandleMonthlyLoanConfirmClicked, HandleMonthlyLoanDeferClicked);
             familyDialogueModal?.Initialize(sessionController, CloseAllModalsAndRestoreExplore);
             daughterInterruptionModal?.Initialize(sessionController, HandleDaughterInterruptChoiceSelected);
             outcomeModal?.Initialize(HandleContinuePlayingAfterDemo, HandleStartNewRun, HandleQuitRequested);
@@ -284,6 +294,7 @@ namespace StockSim.Runtime.Household
             if (familyCutsceneController != null && familyCutsceneController.IsPlaying) return false;
             if (sessionController == null || !sessionController.IsInitialized) return false;
             if (interactionCoordinator != null && interactionCoordinator.IsInTradingMode) return false;
+            if (monthlyLoanPaymentModal != null && monthlyLoanPaymentModal.IsOpen) return false;
             if (outcomeModal != null && outcomeModal.IsOpen) return false;
             return true;
         }
@@ -306,6 +317,7 @@ namespace StockSim.Runtime.Household
             weekendOutingModal?.Close();
             shopModal?.Close();
             morningStatementModal?.Close();
+            monthlyLoanPaymentModal?.Close();
             familyDialogueModal?.Close();
             daughterInterruptionModal?.Close();
             outcomeModal?.Close();
@@ -531,23 +543,43 @@ namespace StockSim.Runtime.Household
             }
 
             bool showStatement = MorningStatementModalView.ShouldDisplayFor(summary);
+            MonthlyLoanPaymentDueEvent loanDue = summary.LoanPaymentDueEvent;
+            if (loanDue == null && sessionController != null && sessionController.IsMonthlyLoanPaymentDue)
+            {
+                loanDue = new MonthlyLoanPaymentDueEvent(
+                    summary.NewDate,
+                    sessionController.Session.Financials.OutstandingLoan,
+                    sessionController.PendingLoanMinimumEmi,
+                    sessionController.Session.Settings.MonthlyLoanInterestRate,
+                    sessionController.Session.Financials.MissedEmiCount,
+                    sessionController.Session.Settings.MaxMissedEmisBeforeDefeat);
+            }
             RunSummarySnapshot outcomeSnap = (summary.RunOutcome != RunOutcomeState.Active)
                 ? sessionController.GetRunSummary()
                 : null;
 
             if (showStatement && morningStatementModal != null)
             {
+                _pendingLoanDueAfterStatement = loanDue;
                 _pendingOutcomeAfterStatement = outcomeSnap;
                 PrepareForModal(dismissible: true);
                 morningStatementModal.Open(summary);
             }
+            else if (loanDue != null && monthlyLoanPaymentModal != null)
+            {
+                _pendingLoanDueAfterStatement = null;
+                _pendingOutcomeAfterStatement = outcomeSnap;
+                PresentMonthlyLoanPaymentModal(loanDue);
+            }
             else if (outcomeSnap != null && outcomeModal != null)
             {
+                _pendingLoanDueAfterStatement = null;
                 _pendingOutcomeAfterStatement = null;
                 OpenOutcomeModal(outcomeSnap);
             }
             else
             {
+                _pendingLoanDueAfterStatement = null;
                 _pendingOutcomeAfterStatement = null;
                 CloseAllModalsAndRestoreExplore();
             }
@@ -556,6 +588,76 @@ namespace StockSim.Runtime.Household
         private void HandleMorningStatementContinue()
         {
             morningStatementModal?.Close();
+            if (_pendingLoanDueAfterStatement != null && monthlyLoanPaymentModal != null)
+            {
+                MonthlyLoanPaymentDueEvent due = _pendingLoanDueAfterStatement;
+                _pendingLoanDueAfterStatement = null;
+                PresentMonthlyLoanPaymentModal(due);
+            }
+            else if (sessionController != null && sessionController.IsMonthlyLoanPaymentDue && monthlyLoanPaymentModal != null)
+            {
+                PresentMonthlyLoanPaymentModal(null);
+            }
+            else if (_pendingOutcomeAfterStatement != null && outcomeModal != null)
+            {
+                RunSummarySnapshot snap = _pendingOutcomeAfterStatement;
+                _pendingOutcomeAfterStatement = null;
+                OpenOutcomeModal(snap);
+            }
+            else if (_pendingDaughterInterrupt != null)
+            {
+                DaughterInterruptionEvent evt = _pendingDaughterInterrupt;
+                _pendingDaughterInterrupt = null;
+                PresentDaughterInterruption(evt);
+            }
+            else
+            {
+                CloseAllModalsAndRestoreExplore();
+            }
+        }
+
+        private void PresentMonthlyLoanPaymentModal(MonthlyLoanPaymentDueEvent evt)
+        {
+            if (monthlyLoanPaymentModal == null) return;
+            if (interactionCoordinator != null && interactionCoordinator.IsInTradingMode)
+            {
+                interactionCoordinator.ForceExitTradingMode("MonthlyLoanPaymentDue", keepCursorUnlocked: true);
+            }
+            PrepareForModal(dismissible: false);
+            monthlyLoanPaymentModal.Open(evt);
+        }
+
+        private void HandleMonthlyLoanConfirmClicked(double paymentAmount)
+        {
+            if (sessionController == null || !sessionController.IsInitialized) return;
+            MonthlyLoanPaymentResult result = sessionController.ConfirmMonthlyLoanPayment(paymentAmount);
+            if (!result.Success)
+            {
+                monthlyLoanPaymentModal?.Refresh();
+                return;
+            }
+
+            FinishMonthlyLoanModalFlow();
+        }
+
+        private void HandleMonthlyLoanDeferClicked()
+        {
+            if (sessionController == null || !sessionController.IsInitialized) return;
+            MonthlyLoanPaymentResult result = sessionController.DeferMonthlyLoanPayment();
+            if (!result.Success)
+            {
+                monthlyLoanPaymentModal?.Refresh();
+                return;
+            }
+
+            FinishMonthlyLoanModalFlow();
+        }
+
+        private void FinishMonthlyLoanModalFlow()
+        {
+            monthlyLoanPaymentModal?.Close();
+            hudSync?.SyncAll();
+
             if (_pendingOutcomeAfterStatement != null && outcomeModal != null)
             {
                 RunSummarySnapshot snap = _pendingOutcomeAfterStatement;
@@ -582,6 +684,7 @@ namespace StockSim.Runtime.Household
                 (familyCutsceneController != null && familyCutsceneController.IsPlaying) ||
                 (outcomeModal != null && outcomeModal.IsOpen) ||
                 (morningStatementModal != null && morningStatementModal.IsOpen) ||
+                (monthlyLoanPaymentModal != null && monthlyLoanPaymentModal.IsOpen) ||
                 (weekendOutingModal != null && weekendOutingModal.IsOpen);
 
             if (blockedByOverlay)
@@ -673,8 +776,10 @@ namespace StockSim.Runtime.Household
         {
             if (summary == null || summary.Outcome == RunOutcomeState.Active) return;
 
-            // If a morning statement is currently open for this same wake-up, queue outcome right after Continue.
-            if (_isSleepingTransition || (morningStatementModal != null && morningStatementModal.IsOpen))
+            // If a morning statement or interactive loan modal is currently open, queue outcome right after it closes.
+            if (_isSleepingTransition ||
+                (morningStatementModal != null && morningStatementModal.IsOpen) ||
+                (monthlyLoanPaymentModal != null && monthlyLoanPaymentModal.IsOpen))
             {
                 _pendingOutcomeAfterStatement = summary;
                 return;
@@ -714,6 +819,7 @@ namespace StockSim.Runtime.Household
             RestoreDaughterAfterInterruption();
             _pendingDaughterInterrupt = null;
             _pendingOutcomeAfterStatement = null;
+            _pendingLoanDueAfterStatement = null;
             CloseAllModalViews();
             sessionController?.InitializeSession(forceNewRun: true);
             hudSync?.SyncAll();

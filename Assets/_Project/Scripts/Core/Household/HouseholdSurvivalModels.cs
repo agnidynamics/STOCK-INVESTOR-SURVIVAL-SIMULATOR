@@ -265,6 +265,76 @@ namespace StockSim.Core.Household
         }
     }
 
+    public sealed class MonthlyLoanPaymentDueEvent
+    {
+        public DateTime Date { get; }
+        public double OutstandingLoanUsd { get; }
+        public double MinimumEmiDueUsd { get; }
+        public double InterestRate { get; }
+        public int ConsecutiveMissedEmis { get; }
+        public int MaxMissedEmisBeforeDefeat { get; }
+
+        public MonthlyLoanPaymentDueEvent(
+            DateTime date,
+            double outstandingLoanUsd,
+            double minimumEmiDueUsd,
+            double interestRate,
+            int consecutiveMissedEmis,
+            int maxMissedEmisBeforeDefeat)
+        {
+            Date = date.Date;
+            OutstandingLoanUsd = MathUtil.Round2(Math.Max(0.0d, outstandingLoanUsd));
+            MinimumEmiDueUsd = MathUtil.Round2(Math.Max(0.0d, minimumEmiDueUsd));
+            InterestRate = Math.Max(0.0d, interestRate);
+            ConsecutiveMissedEmis = Math.Max(0, consecutiveMissedEmis);
+            MaxMissedEmisBeforeDefeat = Math.Max(1, maxMissedEmisBeforeDefeat);
+        }
+    }
+
+    public sealed class MonthlyLoanPaymentResult
+    {
+        public bool Success { get; }
+        public bool WasDeferred { get; }
+        public string Message { get; }
+        public double TotalPaidUsd { get; }
+        public double InterestPaidUsd { get; }
+        public double ExtraPrincipalPaidUsd { get; }
+        public double CapitalizedInterestUsd { get; }
+        public double NewCashUsd { get; }
+        public double NewRemainingLoanUsd { get; }
+        public int ConsecutiveMissedEmis { get; }
+        public RunOutcomeState RunOutcome { get; }
+        public DefeatReason DefeatReason { get; }
+
+        public MonthlyLoanPaymentResult(
+            bool success,
+            bool wasDeferred,
+            string message,
+            double totalPaidUsd = 0.0d,
+            double interestPaidUsd = 0.0d,
+            double extraPrincipalPaidUsd = 0.0d,
+            double capitalizedInterestUsd = 0.0d,
+            double newCashUsd = 0.0d,
+            double newRemainingLoanUsd = 0.0d,
+            int consecutiveMissedEmis = 0,
+            RunOutcomeState runOutcome = RunOutcomeState.Active,
+            DefeatReason defeatReason = DefeatReason.None)
+        {
+            Success = success;
+            WasDeferred = wasDeferred;
+            Message = message ?? string.Empty;
+            TotalPaidUsd = MathUtil.Round2(Math.Max(0.0d, totalPaidUsd));
+            InterestPaidUsd = MathUtil.Round2(Math.Max(0.0d, interestPaidUsd));
+            ExtraPrincipalPaidUsd = MathUtil.Round2(Math.Max(0.0d, extraPrincipalPaidUsd));
+            CapitalizedInterestUsd = MathUtil.Round2(Math.Max(0.0d, capitalizedInterestUsd));
+            NewCashUsd = MathUtil.Round2(Math.Max(0.0d, newCashUsd));
+            NewRemainingLoanUsd = MathUtil.Round2(Math.Max(0.0d, newRemainingLoanUsd));
+            ConsecutiveMissedEmis = Math.Max(0, consecutiveMissedEmis);
+            RunOutcome = runOutcome;
+            DefeatReason = defeatReason;
+        }
+    }
+
     public sealed class SleepRolloverSummary
     {
         public DateTime NewDate { get; }
@@ -274,6 +344,7 @@ namespace StockSim.Core.Household
         public DividendPayoutSummary Dividends { get; }
         public MonthlyBillEvent BillEvent { get; }
         public MonthlyEmiEvent EmiEvent { get; }
+        public MonthlyLoanPaymentDueEvent LoanPaymentDueEvent { get; }
         public bool TriggeredDemoMilestone { get; }
         public RunOutcomeState RunOutcome { get; }
         public DefeatReason DefeatReason { get; }
@@ -288,7 +359,8 @@ namespace StockSim.Core.Household
             MonthlyEmiEvent emiEvent,
             bool triggeredDemoMilestone,
             RunOutcomeState runOutcome,
-            DefeatReason defeatReason)
+            DefeatReason defeatReason,
+            MonthlyLoanPaymentDueEvent loanPaymentDueEvent = null)
         {
             NewDate = newDate.Date;
             NewDayNumber = newDayNumber;
@@ -297,6 +369,7 @@ namespace StockSim.Core.Household
             Dividends = dividends;
             BillEvent = billEvent;
             EmiEvent = emiEvent;
+            LoanPaymentDueEvent = loanPaymentDueEvent;
             TriggeredDemoMilestone = triggeredDemoMilestone;
             RunOutcome = runOutcome;
             DefeatReason = defeatReason;
@@ -378,9 +451,13 @@ namespace StockSim.Core.Household
         public int WifeUsesToday { get; set; }
         public int DaughterUsesToday { get; set; }
 
+        public bool DailyQualityTimeUsed { get; set; }
         public bool EveningQualityTimeSlotUsed { get; set; }
         public bool EveningFamilyTimeBooked { get; set; }
         public bool EveningFamilyTimeCompletedToday { get; set; }
+
+        public bool IsMonthlyLoanPaymentDue { get; set; }
+        public double PendingLoanMinimumEmi { get; set; }
 
         public int DaughterCalmUntilDay { get; set; }
         public double DaughterCalmUntilSeconds { get; set; }
@@ -502,6 +579,7 @@ namespace StockSim.Core.Household
             FatherUsesToday = 0;
             WifeUsesToday = 0;
             DaughterUsesToday = 0;
+            DailyQualityTimeUsed = false;
             EveningQualityTimeSlotUsed = false;
             EveningFamilyTimeBooked = false;
             EveningFamilyTimeCompletedToday = false;

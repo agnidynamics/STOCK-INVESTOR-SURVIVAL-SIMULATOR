@@ -54,7 +54,7 @@ MonoBehaviour:
   monthlyBillMaxUsd: 100
   maxMissedBillsBeforeDefeat: 2
   monthlyLoanInterestRate: 0.04
-  maxMissedEmisBeforeDefeat: 2
+  maxMissedEmisBeforeDefeat: 4
   dailyMoodDecay: 3
   missedBillMoodPenalty: 8
   missedEmiMoodPenalty: 10
@@ -126,3 +126,5 @@ MonoBehaviour:
   companyCatalystWeeklyMax: 2
   companyCatalystDailyChance: 0.3
   breakingCompanyCatalystChance: 0.25
+  qualityTimeTradingHours: 1
+  qualityTimeNonTradingHours: 3

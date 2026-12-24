@@ -41,6 +41,8 @@ namespace StockSim.Core.Market
         public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
         public event Action<DaughterInterruptionEvent> OnDaughterInterruptionTriggered;
         public event Action<DaughterInterruptionResolutionResult> OnDaughterInterruptionResolved;
+        public event Action<MonthlyLoanPaymentDueEvent> OnMonthlyLoanPaymentDue;
+        public event Action<MonthlyLoanPaymentResult> OnMonthlyLoanPaymentResolved;
         public event Action<DividendPayoutSummary> OnDividendsPaid;
         public event Action OnMarketOpened;
         public event Action OnMarketClosed;
@@ -75,6 +77,8 @@ namespace StockSim.Core.Market
             FamilyMood = new FamilyMoodState(_settings.StartingFamilyMood);
             SurvivalState = new HouseholdSurvivalState();
             Survival = new HouseholdSurvivalService(_settings, Financials, FamilyMood, SurvivalState, _rng, shopCatalog);
+            Survival.OnMonthlyLoanPaymentDue += e => OnMonthlyLoanPaymentDue?.Invoke(e);
+            Survival.OnMonthlyLoanPaymentResolved += r => OnMonthlyLoanPaymentResolved?.Invoke(r);
 
             SubscribeClockEvents();
 
@@ -205,13 +209,14 @@ namespace StockSim.Core.Market
             if (!canDo.Success) return canDo;
 
             double startSec = Clock.InGameSeconds;
-            double deltaSec = Math.Max(0, _settings.SpendTimeWithWifeMinutes) * 60.0d;
+            int minutes = Survival.GetQualityTimeDurationMinutes(Clock.IsWeekday, startSec);
+            double deltaSec = Math.Max(0, minutes) * 60.0d;
             double maxAdvance = Math.Max(0.0d, GameClock.DayEndSeconds - Clock.InGameSeconds);
             if (deltaSec > 0.0d && maxAdvance > 0.0d)
             {
                 Clock.AdvanceInGameSeconds(Math.Min(deltaSec, maxAdvance), GetNextPendingEventTriggerSeconds(), allowAutoRollover: false);
             }
-            return Survival.RecordSpendTimeWithWife(startSec);
+            return Survival.RecordSpendTimeWithWife(Clock.IsWeekday, startSec);
         }
 
         public HouseholdActionResult PlayWithDaughter()
@@ -220,14 +225,14 @@ namespace StockSim.Core.Market
             if (!canDo.Success) return canDo;
 
             double startSec = Clock.InGameSeconds;
-            int minutes = Survival.GetPlayWithDaughterDurationMinutes(startSec);
+            int minutes = Survival.GetQualityTimeDurationMinutes(Clock.IsWeekday, startSec);
             double deltaSec = Math.Max(0, minutes) * 60.0d;
             double maxAdvance = Math.Max(0.0d, GameClock.DayEndSeconds - Clock.InGameSeconds);
             if (deltaSec > 0.0d && maxAdvance > 0.0d)
             {
                 Clock.AdvanceInGameSeconds(Math.Min(deltaSec, maxAdvance), GetNextPendingEventTriggerSeconds(), allowAutoRollover: false);
             }
-            return Survival.RecordPlayWithDaughter(startSec);
+            return Survival.RecordPlayWithDaughter(Clock.IsWeekday, startSec);
         }
 
         public HouseholdActionResult BookEveningFamilyTime(out bool rolledOverImmediately)
@@ -347,6 +352,18 @@ namespace StockSim.Core.Market
             return Survival.PayOverdueEmi();
         }
 
+        public MonthlyLoanPaymentResult ConfirmMonthlyLoanPayment(double paymentAmount)
+        {
+            double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
+            return Survival.ConfirmMonthlyLoanPayment(paymentAmount, Clock.CurrentDate, Clock.DayNumber, portfolioValue);
+        }
+
+        public MonthlyLoanPaymentResult DeferMonthlyLoanPayment()
+        {
+            double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
+            return Survival.DeferMonthlyLoanPayment(Clock.CurrentDate, Clock.DayNumber, portfolioValue);
+        }
+
         public RunSummarySnapshot GetRunSummary()
         {
             double portfolioValue = Portfolio.CalculateTotalMarketValue(PricingEngine.CompaniesById);
@@ -431,9 +448,12 @@ namespace StockSim.Core.Market
                     Wife = SurvivalState.WifeUsesToday,
                     Daughter = SurvivalState.DaughterUsesToday
                 },
+                DailyQualityTimeUsed = SurvivalState.DailyQualityTimeUsed,
                 EveningQualityTimeSlotUsed = SurvivalState.EveningQualityTimeSlotUsed,
                 EveningFamilyTimeBooked = SurvivalState.EveningFamilyTimeBooked,
                 EveningFamilyTimeCompletedToday = SurvivalState.EveningFamilyTimeCompletedToday,
+                IsMonthlyLoanPaymentDue = SurvivalState.IsMonthlyLoanPaymentDue,
+                PendingLoanMinimumEmi = SurvivalState.PendingLoanMinimumEmi,
                 DaughterCalmUntilDay = SurvivalState.DaughterCalmUntilDay,
                 DaughterCalmUntilSeconds = SurvivalState.DaughterCalmUntilSeconds,
                 DaughterNextInterruptAtSeconds = SurvivalState.DaughterNextInterruptAtSeconds,
@@ -583,9 +603,12 @@ namespace StockSim.Core.Market
                 SurvivalState.ResetDailyCounters();
             }
 
+            SurvivalState.DailyQualityTimeUsed = dto.DailyQualityTimeUsed;
             SurvivalState.EveningQualityTimeSlotUsed = dto.EveningQualityTimeSlotUsed;
             SurvivalState.EveningFamilyTimeBooked = dto.EveningFamilyTimeBooked;
             SurvivalState.EveningFamilyTimeCompletedToday = dto.EveningFamilyTimeCompletedToday;
+            SurvivalState.IsMonthlyLoanPaymentDue = dto.IsMonthlyLoanPaymentDue;
+            SurvivalState.PendingLoanMinimumEmi = dto.PendingLoanMinimumEmi;
             SurvivalState.DaughterCalmUntilDay = dto.DaughterCalmUntilDay;
             SurvivalState.DaughterCalmUntilSeconds = dto.DaughterCalmUntilSeconds;
             SurvivalState.DaughterNextInterruptAtSeconds = dto.DaughterNextInterruptAtSeconds;
