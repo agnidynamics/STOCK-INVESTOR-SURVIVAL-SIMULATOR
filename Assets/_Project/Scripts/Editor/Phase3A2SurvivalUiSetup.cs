@@ -209,6 +209,25 @@ namespace StockSim.Editor
                 {
                     var hudSo = new SerializedObject(hudCtrl);
                     Transform divTr = hudBar.Find("NavDivider");
+                    Transform dateTr = hudBar.Find("DatePill");
+                    if (dateTr != null)
+                    {
+                        LayoutElement dLe = dateTr.GetComponent<LayoutElement>();
+                        if (dLe != null)
+                        {
+                            dLe.minWidth = 248f;
+                            dLe.preferredWidth = 316f;
+                        }
+                        TMP_Text dateTmp = dateTr.GetComponentInChildren<TMP_Text>(true);
+                        if (dateTmp != null)
+                        {
+                            dateTmp.enableAutoSizing = true;
+                            dateTmp.fontSizeMin = 17f;
+                            dateTmp.fontSizeMax = 24f;
+                            dateTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                            dateTmp.overflowMode = TextOverflowModes.Overflow;
+                        }
+                    }
                     Transform homeTr = hudBar.Find("HomeNavButton");
                     Transform shopTr = hudBar.Find("ShopNavButton");
                     Transform sleepTr = hudBar.Find("SleepNavButton");

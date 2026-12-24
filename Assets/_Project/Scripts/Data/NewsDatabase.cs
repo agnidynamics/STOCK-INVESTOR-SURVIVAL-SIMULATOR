@@ -112,16 +112,47 @@ namespace StockSim.Data
         }
     }
 
+    [Serializable]
+    public sealed class MacroNewsEntry
+    {
+        [SerializeField] private string newsId;
+        [SerializeField] private string headline;
+        [SerializeField, TextArea(2, 4)] private string body;
+        [SerializeField] private bool isPositive = true;
+
+        public string NewsId => newsId;
+        public string Headline => headline;
+        public string Body => body;
+        public bool IsPositive => isPositive;
+
+        public MacroNewsEntry() { }
+
+        public MacroNewsEntry(string newsId, string headline, string body, bool isPositive)
+        {
+            this.newsId = newsId;
+            this.headline = headline;
+            this.body = body;
+            this.isPositive = isPositive;
+        }
+
+        public NewsEntryData ToCoreData()
+        {
+            return NewsEntryData.CreateMacro(newsId, headline, body, isPositive);
+        }
+    }
+
     [CreateAssetMenu(fileName = "NewsDatabase", menuName = "StockSim/Data/News Database")]
     public sealed class NewsDatabase : ScriptableObject
     {
         [SerializeField] private List<NewsEntry> morningNews = new List<NewsEntry>();
         [SerializeField] private List<NewsEntry> breakingNews = new List<NewsEntry>();
         [SerializeField] private List<CompanyCatalystTemplateEntry> catalystTemplates = new List<CompanyCatalystTemplateEntry>();
+        [SerializeField] private List<MacroNewsEntry> macroNews = new List<MacroNewsEntry>();
 
         public IReadOnlyList<NewsEntry> MorningNews => morningNews;
         public IReadOnlyList<NewsEntry> BreakingNews => breakingNews;
         public IReadOnlyList<CompanyCatalystTemplateEntry> CatalystTemplates => catalystTemplates;
+        public IReadOnlyList<MacroNewsEntry> MacroNews => macroNews;
 
         public void SetEntries(List<NewsEntry> morning, List<NewsEntry> breaking)
         {
@@ -132,6 +163,30 @@ namespace StockSim.Data
         public void SetCatalystTemplates(List<CompanyCatalystTemplateEntry> templates)
         {
             catalystTemplates = templates ?? new List<CompanyCatalystTemplateEntry>();
+        }
+
+        public void PopulateDefaultMacroNews()
+        {
+            macroNews = new List<MacroNewsEntry>
+            {
+                // Positive US Economy Stories (7)
+                new MacroNewsEntry("MACRO_P01", "US GDP growth tops analyst forecasts in latest report", "Broad business investment and resilient services demand lifted national economic output across all sectors.", true),
+                new MacroNewsEntry("MACRO_P02", "Federal Reserve signals steady rate path with dovish tone", "Policymakers hinted at supportive credit conditions ahead, boosting investor appetite across equity markets.", true),
+                new MacroNewsEntry("MACRO_P03", "CPI inflation cools sharply on easing energy and freight costs", "Lower input inflation improved profit margin expectations for both industrial producers and consumer firms.", true),
+                new MacroNewsEntry("MACRO_P04", "US consumer spending surges ahead of seasonal expectations", "Household retail outlays strengthened broadly as wage gains and employment confidence stayed firm.", true),
+                new MacroNewsEntry("MACRO_P05", "Manufacturing index rebounds into clear expansion territory", "Factory orders and industrial utilization climbed higher, signaling healthier demand across the broader economy.", true),
+                new MacroNewsEntry("MACRO_P06", "Nonfarm payroll additions beat consensus with low jobless claims", "Strong labor market momentum underpinned steady earnings sentiment for domestic equities.", true),
+                new MacroNewsEntry("MACRO_P07", "Treasury yields ease as productivity data accelerates", "Moderating borrowing costs and rising worker output lifted valuations across large and small cap stocks.", true),
+
+                // Negative US Economy Stories (7)
+                new MacroNewsEntry("MACRO_N01", "US GDP estimate revised lower on weaker capital spending", "Slower business equipment orders dampened broad economic growth expectations across Wall Street.", false),
+                new MacroNewsEntry("MACRO_N02", "Federal Reserve warns interest rates may stay elevated longer", "Tighter monetary policy rhetoric weighed on risk appetite and equity multiples market-wide.", false),
+                new MacroNewsEntry("MACRO_N03", "CPI inflation spike surprises traders on sticky service costs", "Hotter consumer price pressures raised concern over squeezing corporate margins and household budgets.", false),
+                new MacroNewsEntry("MACRO_N04", "Retail consumer spending slumps as credit delinquencies edge up", "Pullbacks in discretionary household purchases clouded revenue forecasts across major sectors.", false),
+                new MacroNewsEntry("MACRO_N05", "Manufacturing activity contracts for second straight month", "Softening industrial orders and export slowdowns pressured sentiment across cyclical and defensive stocks.", false),
+                new MacroNewsEntry("MACRO_N06", "Jobless claims jump unexpectedly amid corporate hiring freeze", "Cooling labor figures sparked broader caution over near-term demand and consumer confidence.", false),
+                new MacroNewsEntry("MACRO_N07", "Global shipping disruptions stoke broader cost pressures", "Rising container rates and port delays added fresh macro headwinds across domestic supply chains.", false)
+            };
         }
 
         public void PopulateDefaultCatalystTemplates()
@@ -262,6 +317,16 @@ namespace StockSim.Data
             for (int i = 0; i < catalystTemplates.Count; i++)
             {
                 if (catalystTemplates[i] != null) result.Add(catalystTemplates[i].ToCoreTemplate());
+            }
+            return result;
+        }
+
+        public List<NewsEntryData> ToCoreMacroEntries()
+        {
+            var result = new List<NewsEntryData>(macroNews.Count);
+            for (int i = 0; i < macroNews.Count; i++)
+            {
+                if (macroNews[i] != null) result.Add(macroNews[i].ToCoreData());
             }
             return result;
         }

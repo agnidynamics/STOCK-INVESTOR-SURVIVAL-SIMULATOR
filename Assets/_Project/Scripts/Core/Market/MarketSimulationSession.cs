@@ -33,7 +33,9 @@ namespace StockSim.Core.Market
         public MarketBalanceSettings Settings => _settings;
 
         public event Action<NewsApplicationResult> OnMorningNewsPublished;
+        public event Action<IReadOnlyList<NewsApplicationResult>> OnMorningNewsFeedPublished;
         public event Action<NewsApplicationResult> OnBreakingNewsPublished;
+        public event Action<StopLossExecutionEvent> OnStopLossTriggered;
         public event Action<ActiveSpikeAndFadeTip> OnWifeTipTriggered;
         public event Action<int> OnEveningFamilyTimeCompleted;
         public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
@@ -53,14 +55,15 @@ namespace StockSim.Core.Market
             DateTime? startDate = null,
             bool startInitialDay = true,
             IReadOnlyList<ShopItemDefinition> shopCatalog = null,
-            IReadOnlyList<CompanyCatalystTemplate> catalystTemplates = null)
+            IReadOnlyList<CompanyCatalystTemplate> catalystTemplates = null,
+            IReadOnlyList<NewsEntryData> macroNews = null)
         {
             _settings = settings ?? MarketBalanceSettings.CreateDefault();
             _rng = rng ?? new SeededRandomSource();
             _seededRng = _rng as SeededRandomSource;
 
             Clock = new GameClock(_settings, startDate);
-            NewsScheduler = new NewsScheduler(_settings, _rng, morningNews, breakingNews, catalystTemplates, companies);
+            NewsScheduler = new NewsScheduler(_settings, _rng, morningNews, breakingNews, catalystTemplates, companies, macroNews);
             ulong tipSeed = _seededRng != null ? _seededRng.State : 7UL;
             WifeTips = new WifeTipScheduler(_settings, tipSeed);
             PricingEngine = new MarketPricingEngine(_settings, _rng);
@@ -142,7 +145,41 @@ namespace StockSim.Core.Market
             }
 
             PricingEngine.StepPricingTick(Clock.InGameSeconds, Clock.SpeedMultiplier);
+            EvaluateActiveStopLosses();
             return true;
+        }
+
+        public List<StopLossExecutionEvent> EvaluateActiveStopLosses()
+        {
+            double cash = Financials.AvailableCash;
+            List<StopLossExecutionEvent> events = Portfolio.EvaluateStopLosses(
+                PricingEngine.CompaniesById,
+                Clock.IsMarketOpen,
+                ref cash);
+            if (events.Count > 0)
+            {
+                Financials.AvailableCash = cash;
+                for (int i = 0; i < events.Count; i++)
+                {
+                    OnStopLossTriggered?.Invoke(events[i]);
+                }
+            }
+            return events;
+        }
+
+        public StopLossResult SetStopLoss(string companyId, double stopLossPrice)
+        {
+            CompanyRuntimeState state = PricingEngine.GetCompany(companyId);
+            if (state == null)
+            {
+                return new StopLossResult(false, "Unknown company.", 0.0d);
+            }
+            return Portfolio.SetStopLoss(companyId, stopLossPrice, state.CurrentPrice);
+        }
+
+        public StopLossResult ClearStopLoss(string companyId)
+        {
+            return Portfolio.ClearStopLoss(companyId);
         }
 
         public bool SkipToMarketOpen()
@@ -316,7 +353,7 @@ namespace StockSim.Core.Market
             return Survival.BuildRunSummary(Clock.CurrentDate, Clock.DayNumber, portfolioValue);
         }
 
-        public TradeResult BuyShares(string companyId, int quantity)
+        public TradeResult BuyShares(string companyId, int quantity, double? optionalStopLossPrice = null)
         {
             CompanyRuntimeState state = PricingEngine.GetCompany(companyId);
             if (state == null)
@@ -331,7 +368,8 @@ namespace StockSim.Core.Market
                 state.CurrentPrice,
                 Clock.IsMarketOpen,
                 ref cash,
-                PricingEngine.CompaniesById);
+                PricingEngine.CompaniesById,
+                optionalStopLossPrice);
             if (result.Success)
             {
                 Financials.AvailableCash = cash;
@@ -368,7 +406,8 @@ namespace StockSim.Core.Market
 
             var dto = new SaveDataDto
             {
-                SchemaVersion = 3,
+                SchemaVersion = 4,
+                DaysSurvived = Clock.DaysSurvived,
                 AvailableCash = Financials.AvailableCash,
                 OutstandingLoan = Financials.OutstandingLoan,
                 OverdueBillAmount = Financials.OverdueBillAmount,
@@ -418,13 +457,19 @@ namespace StockSim.Core.Market
                 },
                 News = new NewsSchedulerSaveDto
                 {
+                    MacroPoolIds = newsSnap.MacroPoolIds,
                     MorningPoolIds = newsSnap.MorningPoolIds,
                     BreakingPoolIds = newsSnap.BreakingPoolIds,
                     MorningCatalystPoolIds = newsSnap.MorningCatalystPoolIds,
                     BreakingCatalystPoolIds = newsSnap.BreakingCatalystPoolIds,
                     CurrentBreakingNewsProbability = newsSnap.CurrentBreakingNewsProbability,
                     BreakingNewsCountThisWeek = newsSnap.BreakingNewsCountThisWeek,
+                    WeeklyCompanyCatalystCount = newsSnap.WeeklyCompanyCatalystCount,
+                    WeeklyCompanyCatalystBudget = newsSnap.WeeklyCompanyCatalystBudget,
                     CurrentMorningNewsId = newsSnap.CurrentMorningNewsId,
+                    CurrentMorningNewsIds = newsSnap.CurrentMorningNewsIds,
+                    TriggeredBreakingNewsIds = newsSnap.TriggeredBreakingNewsIds,
+                    TriggeredBreakingNewsSeconds = newsSnap.TriggeredBreakingNewsSeconds,
                     HasScheduledBreakingToday = newsSnap.HasScheduledBreakingToday,
                     ScheduledBreakingNewsId = newsSnap.ScheduledBreakingNewsId,
                     ScheduledBreakingTriggerSeconds = newsSnap.ScheduledBreakingTriggerSeconds,
@@ -432,7 +477,8 @@ namespace StockSim.Core.Market
                     TodayDisplayedNewsIds = newsSnap.TodayDisplayedNewsIds,
                     LastCatalystCompanyId = newsSnap.LastCatalystCompanyId,
                     CurrentMorningCatalyst = ToDynamicSaveDto(newsSnap.CurrentMorningDynamicEntry),
-                    ScheduledBreakingCatalyst = ToDynamicSaveDto(newsSnap.ScheduledBreakingDynamicEntry)
+                    ScheduledBreakingCatalyst = ToDynamicSaveDto(newsSnap.ScheduledBreakingDynamicEntry),
+                    DynamicNewsEntries = ToDynamicSaveDtoList(newsSnap.DynamicNewsEntries)
                 }
             };
 
@@ -495,7 +541,8 @@ namespace StockSim.Core.Market
                     CompanyId = h.CompanyId,
                     SharesOwned = h.SharesOwned,
                     AveragePurchasePrice = h.AveragePurchasePrice,
-                    RemainingCostBasis = h.RemainingCostBasis
+                    RemainingCostBasis = h.RemainingCostBasis,
+                    StopLossPrice = h.StopLossPrice
                 });
             }
 
@@ -573,10 +620,11 @@ namespace StockSim.Core.Market
             }
 
             // Force SpeedMultiplier back to 1.0x on load (SDD v1.2).
+            int restoredDay = dto.Clock.DayNumber > 0 ? dto.Clock.DayNumber : (dto.DaysSurvived > 0 ? dto.DaysSurvived : 1);
             Clock.RestoreSnapshot(new ClockSnapshot
             {
                 CurrentDateIso = dto.Clock.CurrentDateIso,
-                DayNumber = dto.Clock.DayNumber,
+                DayNumber = restoredDay,
                 InGameSeconds = dto.Clock.InGameSeconds,
                 SpeedMultiplier = dto.Clock.SpeedMultiplier,
                 IsPaused = dto.Clock.IsPaused,
@@ -588,13 +636,19 @@ namespace StockSim.Core.Market
 
             NewsScheduler.RestoreSnapshot(new NewsSchedulerSnapshot
             {
+                MacroPoolIds = dto.News.MacroPoolIds,
                 MorningPoolIds = dto.News.MorningPoolIds,
                 BreakingPoolIds = dto.News.BreakingPoolIds,
                 MorningCatalystPoolIds = dto.News.MorningCatalystPoolIds,
                 BreakingCatalystPoolIds = dto.News.BreakingCatalystPoolIds,
                 CurrentBreakingNewsProbability = dto.News.CurrentBreakingNewsProbability,
                 BreakingNewsCountThisWeek = dto.News.BreakingNewsCountThisWeek,
+                WeeklyCompanyCatalystCount = dto.News.WeeklyCompanyCatalystCount,
+                WeeklyCompanyCatalystBudget = dto.News.WeeklyCompanyCatalystBudget,
                 CurrentMorningNewsId = dto.News.CurrentMorningNewsId,
+                CurrentMorningNewsIds = dto.News.CurrentMorningNewsIds,
+                TriggeredBreakingNewsIds = dto.News.TriggeredBreakingNewsIds,
+                TriggeredBreakingNewsSeconds = dto.News.TriggeredBreakingNewsSeconds,
                 HasScheduledBreakingToday = dto.News.HasScheduledBreakingToday,
                 ScheduledBreakingNewsId = dto.News.ScheduledBreakingNewsId,
                 ScheduledBreakingTriggerSeconds = dto.News.ScheduledBreakingTriggerSeconds,
@@ -602,7 +656,8 @@ namespace StockSim.Core.Market
                 TodayDisplayedNewsIds = dto.News.TodayDisplayedNewsIds,
                 LastCatalystCompanyId = dto.News.LastCatalystCompanyId,
                 CurrentMorningDynamicEntry = FromDynamicSaveDto(dto.News.CurrentMorningCatalyst),
-                ScheduledBreakingDynamicEntry = FromDynamicSaveDto(dto.News.ScheduledBreakingCatalyst)
+                ScheduledBreakingDynamicEntry = FromDynamicSaveDto(dto.News.ScheduledBreakingCatalyst),
+                DynamicNewsEntries = FromDynamicSaveDtoList(dto.News.DynamicNewsEntries)
             });
 
             if (dto.Companies != null)
@@ -673,7 +728,7 @@ namespace StockSim.Core.Market
                 for (int i = 0; i < dto.Holdings.Count; i++)
                 {
                     HoldingSaveDto h = dto.Holdings[i];
-                    loadedHoldings.Add(new HoldingState(h.CompanyId, h.SharesOwned, h.AveragePurchasePrice, h.RemainingCostBasis));
+                    loadedHoldings.Add(new HoldingState(h.CompanyId, h.SharesOwned, h.AveragePurchasePrice, h.RemainingCostBasis, h.StopLossPrice));
                 }
             }
             Portfolio.ReplaceHoldings(loadedHoldings);
@@ -724,11 +779,12 @@ namespace StockSim.Core.Market
 
             if (isWeekday)
             {
-                NewsEntryData morning = NewsScheduler.OnNewDay(date, true, dayNumber);
+                IReadOnlyList<NewsEntryData> morningItems = NewsScheduler.OnNewDayMulti(date, true, dayNumber);
                 bool promotePreviousClose = dayNumber > 1;
-                NewsApplicationResult result = PricingEngine.PrepareTradingDay(morning, promotePreviousClose);
+                List<NewsApplicationResult> results = PricingEngine.PrepareTradingDayMulti(morningItems, promotePreviousClose);
                 WifeTips.OnNewTradingDay(true, FamilyMood.Wife, PricingEngine.Companies);
-                OnMorningNewsPublished?.Invoke(result);
+                OnMorningNewsFeedPublished?.Invoke(results);
+                OnMorningNewsPublished?.Invoke(results.Count > 0 ? results[0] : new NewsApplicationResult(null, new List<SectorNewsOutcome>()));
             }
             else
             {
@@ -743,6 +799,7 @@ namespace StockSim.Core.Market
         {
             PricingEngine.OnMarketOpen();
             OnMarketOpened?.Invoke();
+            EvaluateActiveStopLosses();
         }
 
         private void HandleTimeProgressed(double inGameSeconds)
@@ -784,6 +841,7 @@ namespace StockSim.Core.Market
         private void HandlePricingTick(double inGameSeconds)
         {
             PricingEngine.StepPricingTick(inGameSeconds);
+            EvaluateActiveStopLosses();
         }
 
         private void HandleHourReached(int hour)
@@ -871,6 +929,30 @@ namespace StockSim.Core.Market
                         SpokenMessage = dto.ActiveTip.SpokenMessage ?? string.Empty
                     }
             };
+        }
+
+        private static List<DynamicNewsSaveDto> ToDynamicSaveDtoList(List<NewsEntryData> entries)
+        {
+            var list = new List<DynamicNewsSaveDto>();
+            if (entries == null) return list;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                DynamicNewsSaveDto dto = ToDynamicSaveDto(entries[i]);
+                if (dto != null) list.Add(dto);
+            }
+            return list;
+        }
+
+        private static List<NewsEntryData> FromDynamicSaveDtoList(List<DynamicNewsSaveDto> dtos)
+        {
+            var list = new List<NewsEntryData>();
+            if (dtos == null) return list;
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                NewsEntryData entry = FromDynamicSaveDto(dtos[i]);
+                if (entry != null) list.Add(entry);
+            }
+            return list;
         }
 
         private static DynamicNewsSaveDto ToDynamicSaveDto(NewsEntryData entry)

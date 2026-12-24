@@ -186,15 +186,19 @@ namespace StockSim.Tests.EditMode
                 catalystTemplates: catalysts);
             s1.InitializeNewRun(1234UL);
 
-            // Day 1 guaranteed morning catalyst must have no '%' spoilers
-            NewsEntryData mEntry = s1.NewsScheduler.GetEntryById(s1.NewsScheduler.CurrentMorningNewsId);
+            // Sprint 3C-1: Day 1 generates 2-4 multi-tier morning items with zero '%' spoilers
+            IReadOnlyList<NewsEntryData> mItems = s1.NewsScheduler.GetCurrentMorningNewsEntries();
+            Assert.GreaterOrEqual(mItems.Count, 2, "Day 1 morning news should produce 2-4 headlines.");
+            NewsEntryData mEntry = mItems[0];
             Assert.IsNotNull(mEntry);
-            Assert.IsTrue(mEntry.IsCompanyCatalyst, "Day 1 morning news should use Layer B company catalyst.");
-            Assert.IsFalse(mEntry.Headline.Contains("%"), "Catalyst headline must not contain % spoilers.");
-            Assert.IsFalse(mEntry.Body.Contains("%"), "Catalyst body must not contain % spoilers.");
+            for (int i = 0; i < mItems.Count; i++)
+            {
+                Assert.IsFalse(mItems[i].Headline.Contains("%"), "Headline must not contain % spoilers.");
+                Assert.IsFalse(mItems[i].Body.Contains("%"), "Body must not contain % spoilers.");
+            }
 
-            string jsonV3 = s1.ExportSaveJson(prettyPrint: false);
-            Assert.IsTrue(jsonV3.Contains("\"schemaVersion\":3"));
+            string jsonV4 = s1.ExportSaveJson(prettyPrint: false);
+            Assert.IsTrue(jsonV4.Contains("\"schemaVersion\":4"));
 
             var s2 = new MarketSimulationSession(
                 settings, companies, morning, breaking,
@@ -203,7 +207,7 @@ namespace StockSim.Tests.EditMode
                 startInitialDay: false,
                 shopCatalog: null,
                 catalystTemplates: catalysts);
-            s2.LoadFromSaveJson(jsonV3);
+            s2.LoadFromSaveJson(jsonV4);
 
             NewsEntryData loadedMorning = s2.NewsScheduler.GetEntryById(s2.NewsScheduler.CurrentMorningNewsId);
             Assert.IsNotNull(loadedMorning);

@@ -10,6 +10,13 @@ namespace StockSim.Core.News
         Breaking = 1
     }
 
+    public enum NewsTier
+    {
+        Macro = 0,
+        Sector = 1,
+        Company = 2
+    }
+
     public enum CatalystType
     {
         None = 0,
@@ -122,6 +129,8 @@ namespace StockSim.Core.News
         public IReadOnlyList<MarketSector> NegativeSectors { get; }
 
         public bool IsCompanyCatalyst { get; }
+        public NewsTier Tier { get; }
+        public bool IsPositiveMacro { get; }
         public CatalystType CatalystType { get; }
         public string TargetCompanyId { get; }
         public string TargetCompanyName { get; }
@@ -140,7 +149,7 @@ namespace StockSim.Core.News
             IEnumerable<MarketSector> negativeSectors)
             : this(newsId, headline, body, newsType, positiveSectors, negativeSectors,
                 false, CatalystType.None, string.Empty, string.Empty, string.Empty,
-                MarketSector.Technology, 0.0d, true, false)
+                MarketSector.Technology, 0.0d, true, false, NewsTier.Sector, true)
         {
         }
 
@@ -159,7 +168,9 @@ namespace StockSim.Core.News
             MarketSector targetSector,
             double dealValueUsd,
             bool isPositiveCatalyst,
-            bool isExtremeCatalyst)
+            bool isExtremeCatalyst,
+            NewsTier? tier = null,
+            bool isPositiveMacro = true)
         {
             NewsId = newsId ?? string.Empty;
             Headline = headline ?? string.Empty;
@@ -168,6 +179,8 @@ namespace StockSim.Core.News
             PositiveSectors = positiveSectors != null ? new List<MarketSector>(positiveSectors) : new List<MarketSector>();
             NegativeSectors = negativeSectors != null ? new List<MarketSector>(negativeSectors) : new List<MarketSector>();
             IsCompanyCatalyst = isCompanyCatalyst;
+            Tier = tier ?? (isCompanyCatalyst ? NewsTier.Company : NewsTier.Sector);
+            IsPositiveMacro = isPositiveMacro;
             CatalystType = catalystType;
             TargetCompanyId = targetCompanyId ?? string.Empty;
             TargetCompanyName = targetCompanyName ?? string.Empty;
@@ -176,6 +189,28 @@ namespace StockSim.Core.News
             DealValueUsd = dealValueUsd;
             IsPositiveCatalyst = isPositiveCatalyst;
             IsExtremeCatalyst = isExtremeCatalyst;
+        }
+
+        public static NewsEntryData CreateMacro(string newsId, string headline, string body, bool isPositive)
+        {
+            return new NewsEntryData(
+                newsId,
+                headline,
+                body,
+                NewsType.Morning,
+                positiveSectors: null,
+                negativeSectors: null,
+                isCompanyCatalyst: false,
+                catalystType: CatalystType.None,
+                targetCompanyId: string.Empty,
+                targetCompanyName: string.Empty,
+                targetTicker: string.Empty,
+                targetSector: MarketSector.Technology,
+                dealValueUsd: 0.0d,
+                isPositiveCatalyst: isPositive,
+                isExtremeCatalyst: false,
+                tier: NewsTier.Macro,
+                isPositiveMacro: isPositive);
         }
     }
 

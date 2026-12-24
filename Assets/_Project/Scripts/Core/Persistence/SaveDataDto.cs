@@ -4,7 +4,8 @@ namespace StockSim.Core.Persistence
 {
     public sealed class SaveDataDto
     {
-        public int SchemaVersion { get; set; } = 3;
+        public int SchemaVersion { get; set; } = 4;
+        public int DaysSurvived { get; set; } = 1;
 
         // Future-proof household & survival fields
         public double AvailableCash { get; set; } = 5000.00d;
@@ -95,13 +96,19 @@ namespace StockSim.Core.Persistence
 
     public sealed class NewsSchedulerSaveDto
     {
+        public List<string> MacroPoolIds { get; set; } = new List<string>();
         public List<string> MorningPoolIds { get; set; } = new List<string>();
         public List<string> BreakingPoolIds { get; set; } = new List<string>();
         public List<string> MorningCatalystPoolIds { get; set; } = new List<string>();
         public List<string> BreakingCatalystPoolIds { get; set; } = new List<string>();
         public double CurrentBreakingNewsProbability { get; set; } = 0.30d;
         public int BreakingNewsCountThisWeek { get; set; }
+        public int WeeklyCompanyCatalystCount { get; set; }
+        public int WeeklyCompanyCatalystBudget { get; set; } = 1;
         public string CurrentMorningNewsId { get; set; } = string.Empty;
+        public List<string> CurrentMorningNewsIds { get; set; } = new List<string>();
+        public List<string> TriggeredBreakingNewsIds { get; set; } = new List<string>();
+        public List<double> TriggeredBreakingNewsSeconds { get; set; } = new List<double>();
         public bool HasScheduledBreakingToday { get; set; }
         public string ScheduledBreakingNewsId { get; set; } = string.Empty;
         public double ScheduledBreakingTriggerSeconds { get; set; } = -1.0d;
@@ -110,6 +117,7 @@ namespace StockSim.Core.Persistence
         public string LastCatalystCompanyId { get; set; } = string.Empty;
         public DynamicNewsSaveDto CurrentMorningCatalyst { get; set; }
         public DynamicNewsSaveDto ScheduledBreakingCatalyst { get; set; }
+        public List<DynamicNewsSaveDto> DynamicNewsEntries { get; set; } = new List<DynamicNewsSaveDto>();
     }
 
     public sealed class DynamicNewsSaveDto
@@ -174,5 +182,6 @@ namespace StockSim.Core.Persistence
         public int SharesOwned { get; set; }
         public double AveragePurchasePrice { get; set; }
         public double RemainingCostBasis { get; set; }
+        public double StopLossPrice { get; set; }
     }
 }

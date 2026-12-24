@@ -30,6 +30,11 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private Button preset10Button;
         [SerializeField] private Button presetMaxButton;
 
+        [Header("Optional Stop Loss (Buy Mode)")]
+        [SerializeField] private GameObject stopLossRow;
+        [SerializeField] private TMP_InputField stopLossInput;
+        [SerializeField] private TMP_Text stopLossHintText;
+
         [Header("Summary & Validation")]
         [SerializeField] private TMP_Text totalLabelText;
         [SerializeField] private TMP_Text totalValueText;
@@ -60,6 +65,10 @@ namespace StockSim.Runtime.Workstation.Views
         public double LockedPrice => _lockedPrice;
         public int CurrentQuantity => _quantity;
         public Button ConfirmButton => confirmButton;
+        public TMP_InputField StopLossInput => stopLossInput;
+        public Button Preset1Button => preset1Button;
+        public Button Preset5Button => preset5Button;
+        public Button Preset10Button => preset10Button;
 
         public void Bind(MarketSessionController session)
         {
@@ -79,22 +88,28 @@ namespace StockSim.Runtime.Workstation.Views
             if (preset1Button != null)
             {
                 preset1Button.onClick.RemoveAllListeners();
-                preset1Button.onClick.AddListener(() => SetQuantity(1));
+                preset1Button.onClick.AddListener(() => AddQuantity(1));
             }
             if (preset5Button != null)
             {
                 preset5Button.onClick.RemoveAllListeners();
-                preset5Button.onClick.AddListener(() => SetQuantity(5));
+                preset5Button.onClick.AddListener(() => AddQuantity(5));
             }
             if (preset10Button != null)
             {
                 preset10Button.onClick.RemoveAllListeners();
-                preset10Button.onClick.AddListener(() => SetQuantity(10));
+                preset10Button.onClick.AddListener(() => AddQuantity(10));
             }
             if (presetMaxButton != null)
             {
                 presetMaxButton.onClick.RemoveAllListeners();
                 presetMaxButton.onClick.AddListener(() => SetQuantity(ComputeMaxAllowedQuantity()));
+            }
+            if (stopLossInput != null)
+            {
+                stopLossInput.contentType = TMP_InputField.ContentType.DecimalNumber;
+                stopLossInput.onValueChanged.RemoveAllListeners();
+                stopLossInput.onValueChanged.AddListener(_ => RefreshSummaryAndValidation());
             }
             if (quantityInput != null)
             {
@@ -169,6 +184,14 @@ namespace StockSim.Runtime.Workstation.Views
             {
                 quantityInput.SetTextWithoutNotify("1");
             }
+            if (stopLossRow != null)
+            {
+                stopLossRow.SetActive(isBuyMode);
+            }
+            if (stopLossInput != null)
+            {
+                stopLossInput.SetTextWithoutNotify(string.Empty);
+            }
 
             if (titleText != null) titleText.text = isBuyMode ? "BUY SHARES" : "SELL SHARES";
             if (headerAccent != null) headerAccent.color = isBuyMode ? InvestorProTheme.PositiveGreen : InvestorProTheme.NegativeRed;
@@ -188,6 +211,17 @@ namespace StockSim.Runtime.Workstation.Views
             gameObject.SetActive(false);
         }
 
+        public void AddQuantity(int delta)
+        {
+            int maxAllowed = ComputeMaxAllowedQuantity();
+            int next = Math.Max(0, _quantity + delta);
+            if (maxAllowed > 0)
+            {
+                next = Math.Min(next, maxAllowed);
+            }
+            SetQuantity(next);
+        }
+
         public void SetQuantity(int qty)
         {
             _quantity = Math.Max(0, qty);
@@ -198,6 +232,33 @@ namespace StockSim.Runtime.Workstation.Views
             RefreshSummaryAndValidation();
         }
 
+        private bool TryParseOptionalStopLoss(out double? stopLossValue, out string error)
+        {
+            stopLossValue = null;
+            error = null;
+            if (!_isBuyMode || stopLossInput == null) return true;
+
+            string raw = stopLossInput.text != null ? stopLossInput.text.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(raw)) return true;
+
+            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+            {
+                error = "Stop Loss must be a valid price (or leave blank).";
+                return false;
+            }
+            if (parsed <= 0.0d)
+            {
+                return true;
+            }
+            if (!PortfolioService.ValidateStopLossPrice(parsed, _lockedPrice, out string slErr))
+            {
+                error = slErr;
+                return false;
+            }
+            stopLossValue = MathUtil.Round2(parsed);
+            return true;
+        }
+
         public TradeResult ConfirmOrder()
         {
             if (_session == null || !_session.IsInitialized)
@@ -205,8 +266,18 @@ namespace StockSim.Runtime.Workstation.Views
                 return new TradeResult(false, "Session not ready.", 0.0d, 0);
             }
 
+            if (!TryParseOptionalStopLoss(out double? stopLossOpt, out string slError))
+            {
+                if (validationText != null)
+                {
+                    validationText.text = slError;
+                    validationText.color = InvestorProTheme.NegativeRed;
+                }
+                return new TradeResult(false, slError, 0.0d, 0);
+            }
+
             TradeResult result = _isBuyMode
-                ? _session.ExecuteLockedBuy(_companyId, _quantity, _lockedPrice)
+                ? _session.ExecuteLockedBuy(_companyId, _quantity, _lockedPrice, stopLossOpt)
                 : _session.ExecuteLockedSell(_companyId, _quantity, _lockedPrice);
 
             if (result.Success)
@@ -309,6 +380,26 @@ namespace StockSim.Runtime.Workstation.Views
             bool isMarketOpen = _session.Session.Clock.IsMarketOpen;
             string error = null;
 
+            bool slValid = TryParseOptionalStopLoss(out double? parsedSl, out string slErr);
+            if (stopLossHintText != null && _isBuyMode)
+            {
+                if (!slValid)
+                {
+                    stopLossHintText.text = slErr;
+                    stopLossHintText.color = InvestorProTheme.NegativeRed;
+                }
+                else if (parsedSl.HasValue)
+                {
+                    stopLossHintText.text = $"Auto-sell all shares if price <= ${parsedSl.Value:F2}";
+                    stopLossHintText.color = InvestorProTheme.WarningAmber;
+                }
+                else
+                {
+                    stopLossHintText.text = $"Optional: leave blank for none (must be < ${_lockedPrice:F2})";
+                    stopLossHintText.color = InvestorProTheme.TextSubtle;
+                }
+            }
+
             if (!isMarketOpen)
             {
                 error = "Market is closed. Orders can only be placed Mon-Fri, 10:00 AM - 4:00 PM.";
@@ -324,6 +415,10 @@ namespace StockSim.Runtime.Workstation.Views
             else if (!_isBuyMode && _quantity > sharesNow)
             {
                 error = $"Insufficient shares. You currently own {sharesNow}.";
+            }
+            else if (!slValid)
+            {
+                error = slErr;
             }
 
             bool valid = error == null;

@@ -80,8 +80,9 @@ namespace StockSim.Editor
             }
 
             newsDb.PopulateDefaultCatalystTemplates();
+            newsDb.PopulateDefaultMacroNews();
             EditorUtility.SetDirty(newsDb);
-            Debug.Log($"[Phase3A1DataSetup] Synced {newsDb.CatalystTemplates.Count} Layer B catalyst templates onto NewsDatabase.asset.");
+            Debug.Log($"[Phase3A1DataSetup] Synced {newsDb.CatalystTemplates.Count} Layer B catalyst templates and {newsDb.MacroNews.Count} Macro Economy stories onto NewsDatabase.asset.");
         }
 
         private static void WireScene(string scenePath, ShopCatalogDatabase shopDb)

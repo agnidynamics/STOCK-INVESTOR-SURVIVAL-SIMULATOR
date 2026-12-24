@@ -1,5 +1,7 @@
 using System;
+using StockSim.Core.Market;
 using StockSim.Core.News;
+using StockSim.Core.Portfolio;
 using StockSim.Runtime.Session;
 using StockSim.Runtime.Workstation.Cursor;
 using UnityEngine;
@@ -32,7 +34,9 @@ namespace StockSim.Runtime.Workstation.Views
         [Header("Overlays & Modals")]
         [SerializeField] private CompanyInfoModalView companyInfoModal;
         [SerializeField] private TradeModalView tradeModal;
+        [SerializeField] private StopLossModalView stopLossModal;
         [SerializeField] private BreakingNewsToastView breakingToast;
+        [SerializeField] private StopLossToastView stopLossToast;
 
         public InvestorProTab ActiveTab { get; private set; } = InvestorProTab.Companies;
         public MarketSessionController SessionController => sessionController;
@@ -43,9 +47,12 @@ namespace StockSim.Runtime.Workstation.Views
         public TodaysNewsTabView TodaysNewsTab => todaysNewsTab;
         public CompanyInfoModalView CompanyInfoModal => companyInfoModal;
         public TradeModalView TradeModal => tradeModal;
+        public StopLossModalView StopLossModal => stopLossModal;
         public BreakingNewsToastView BreakingToast => breakingToast;
+        public StopLossToastView StopLossToast => stopLossToast;
 
         public bool HasOpenModal =>
+            (stopLossModal != null && stopLossModal.IsOpen) ||
             (tradeModal != null && tradeModal.IsOpen) ||
             (companyInfoModal != null && companyInfoModal.IsOpen);
 
@@ -82,6 +89,7 @@ namespace StockSim.Runtime.Workstation.Views
             if (sessionController != null)
             {
                 sessionController.OnBreakingNewsPublished -= HandleBreakingNews;
+                sessionController.OnStopLossTriggered -= HandleStopLossTriggered;
                 sessionController.OnExitDeskRequested -= HandleExitDeskRequested;
             }
         }
@@ -107,7 +115,8 @@ namespace StockSim.Runtime.Workstation.Views
                     sessionController,
                     OpenCompanyInfo,
                     OpenBuyModal,
-                    OpenSellModal);
+                    OpenSellModal,
+                    OpenStopLossModal);
             }
 
             if (portfolioTab != null)
@@ -116,10 +125,14 @@ namespace StockSim.Runtime.Workstation.Views
                     sessionController,
                     _ => SwitchToTab(InvestorProTab.Trading),
                     OpenSellModal,
-                    () => SwitchToTab(InvestorProTab.Companies));
+                    () => SwitchToTab(InvestorProTab.Companies),
+                    OpenStopLossModal);
             }
 
-            if (todaysNewsTab != null) todaysNewsTab.Bind(sessionController, OpenStockInTrading);
+            if (todaysNewsTab != null)
+            {
+                todaysNewsTab.Bind(sessionController, OpenStockInTrading, FilterSectorInCompanies);
+            }
 
             if (companyInfoModal != null)
             {
@@ -129,10 +142,14 @@ namespace StockSim.Runtime.Workstation.Views
             }
 
             if (tradeModal != null) tradeModal.Bind(sessionController);
+            if (stopLossModal != null) stopLossModal.Bind(sessionController);
             if (breakingToast != null) breakingToast.Initialize(() => SwitchToTab(InvestorProTab.TodaysNews));
+            if (stopLossToast != null) stopLossToast.Initialize();
 
             sessionController.OnBreakingNewsPublished -= HandleBreakingNews;
             sessionController.OnBreakingNewsPublished += HandleBreakingNews;
+            sessionController.OnStopLossTriggered -= HandleStopLossTriggered;
+            sessionController.OnStopLossTriggered += HandleStopLossTriggered;
             sessionController.OnExitDeskRequested -= HandleExitDeskRequested;
             sessionController.OnExitDeskRequested += HandleExitDeskRequested;
 
@@ -158,11 +175,19 @@ namespace StockSim.Runtime.Workstation.Views
             else
             {
                 cursorController?.Deactivate();
+                // SDD v1.4 §6.2: always reset clock speed back to 1x on exiting Trading Mode.
+                sessionController?.ClockController?.ResetSpeedTo1x();
             }
         }
 
         public bool TryCloseTopModal()
         {
+            if (stopLossModal != null && stopLossModal.IsOpen)
+            {
+                stopLossModal.Close();
+                return true;
+            }
+
             if (tradeModal != null && tradeModal.IsOpen)
             {
                 tradeModal.Close();
@@ -179,12 +204,17 @@ namespace StockSim.Runtime.Workstation.Views
         }
 
         /// <summary>
-        /// Safely aborts Trading Mode (SDD v1.3 §6.2): cancels any open unconfirmed TradeModal or
-        /// CompanyInfoModal with zero cash/holding mutation, clears TMP_InputField focus, and disables
-        /// the virtual cursor cleanly.
+        /// Safely aborts Trading Mode (SDD v1.3 §6.2): cancels any open unconfirmed TradeModal,
+        /// StopLossModal, or CompanyInfoModal with zero cash/holding mutation, clears TMP_InputField
+        /// focus, disables the virtual cursor, and resets clock speed to 1x.
         /// </summary>
         public void ForceExitTradingMode(string reason)
         {
+            if (stopLossModal != null && stopLossModal.IsOpen)
+            {
+                stopLossModal.Close();
+            }
+
             if (tradeModal != null && tradeModal.IsOpen)
             {
                 tradeModal.Close();
@@ -246,6 +276,20 @@ namespace StockSim.Runtime.Workstation.Views
             DismissBreakingToast();
         }
 
+        public void FilterSectorInCompanies(MarketSector sector)
+        {
+            SwitchToTab(InvestorProTab.Companies);
+            companiesTab?.SetSectorFilter(sector);
+        }
+
+        public void OpenStopLossModal(string companyId)
+        {
+            if (stopLossModal != null)
+            {
+                stopLossModal.Open(companyId);
+            }
+        }
+
         public void OpenBuyModal(string companyId)
         {
             if (tradeModal != null)
@@ -278,6 +322,14 @@ namespace StockSim.Runtime.Workstation.Views
             if (breakingToast != null)
             {
                 breakingToast.Show(result, triggerSeconds);
+            }
+        }
+
+        private void HandleStopLossTriggered(StopLossExecutionEvent evt)
+        {
+            if (stopLossToast != null)
+            {
+                stopLossToast.Show(evt);
             }
         }
     }

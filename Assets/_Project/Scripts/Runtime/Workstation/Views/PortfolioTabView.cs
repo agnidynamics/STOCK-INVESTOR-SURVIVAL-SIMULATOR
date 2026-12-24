@@ -35,6 +35,7 @@ namespace StockSim.Runtime.Workstation.Views
         private MarketSessionController _session;
         private Action<string> _onTradeClicked;
         private Action<string> _onSellClicked;
+        private Action<string> _onEditStopLossClicked;
         private Action _onBrowseCompaniesClicked;
         private bool _hasMarketOpenState;
         private bool _lastIsMarketOpen;
@@ -45,13 +46,15 @@ namespace StockSim.Runtime.Workstation.Views
             MarketSessionController session,
             Action<string> onTradeClicked,
             Action<string> onSellClicked,
-            Action onBrowseCompaniesClicked)
+            Action onBrowseCompaniesClicked,
+            Action<string> onEditStopLossClicked = null)
         {
             Unbind();
             _session = session;
             _onTradeClicked = onTradeClicked;
             _onSellClicked = onSellClicked;
             _onBrowseCompaniesClicked = onBrowseCompaniesClicked;
+            _onEditStopLossClicked = onEditStopLossClicked;
 
             if (browseCompaniesButton != null)
             {
@@ -158,7 +161,7 @@ namespace StockSim.Runtime.Workstation.Views
                 HoldingRowView row = Instantiate(rowTemplate, rowsContainer);
                 row.name = $"Holding_{v.Ticker}";
                 row.gameObject.SetActive(true);
-                row.Bind(v, (i % 2) == 1, isMarketOpen, HandleTradeClicked, HandleSellClicked);
+                row.Bind(v, (i % 2) == 1, isMarketOpen, HandleTradeClicked, HandleSellClicked, _onEditStopLossClicked);
                 _rows.Add(row);
             }
         }

@@ -30,6 +30,7 @@ namespace StockSim.Core.Clock
 
         public DateTime CurrentDate { get; private set; }
         public int DayNumber { get; private set; }
+        public int DaysSurvived => DayNumber;
         public double InGameSeconds { get; private set; }
         public double SpeedMultiplier { get; private set; }
         public bool IsPaused { get; private set; }

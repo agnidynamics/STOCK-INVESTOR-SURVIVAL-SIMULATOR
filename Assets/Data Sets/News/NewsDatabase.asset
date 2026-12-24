@@ -573,3 +573,60 @@ MonoBehaviour:
     eligibleSectors: 
     headlineTemplate: 'ALERT: {Company} ({Ticker}) CFO flags {DealFormatted} margin write-down'
     bodyTemplate: An unscheduled filing from {Company} ({Ticker}) revealed a {DealFormatted} {Sector} inventory impairment for the current quarter.
+  macroNews:
+  - newsId: MACRO_P01
+    headline: US GDP growth tops analyst forecasts in latest report
+    body: Broad business investment and resilient services demand lifted national economic output across all sectors.
+    isPositive: 1
+  - newsId: MACRO_P02
+    headline: Federal Reserve signals steady rate path with dovish tone
+    body: Policymakers hinted at supportive credit conditions ahead, boosting investor appetite across equity markets.
+    isPositive: 1
+  - newsId: MACRO_P03
+    headline: CPI inflation cools sharply on easing energy and freight costs
+    body: Lower input inflation improved profit margin expectations for both industrial producers and consumer firms.
+    isPositive: 1
+  - newsId: MACRO_P04
+    headline: US consumer spending surges ahead of seasonal expectations
+    body: Household retail outlays strengthened broadly as wage gains and employment confidence stayed firm.
+    isPositive: 1
+  - newsId: MACRO_P05
+    headline: Manufacturing index rebounds into clear expansion territory
+    body: Factory orders and industrial utilization climbed higher, signaling healthier demand across the broader economy.
+    isPositive: 1
+  - newsId: MACRO_P06
+    headline: Nonfarm payroll additions beat consensus with low jobless claims
+    body: Strong labor market momentum underpinned steady earnings sentiment for domestic equities.
+    isPositive: 1
+  - newsId: MACRO_P07
+    headline: Treasury yields ease as productivity data accelerates
+    body: Moderating borrowing costs and rising worker output lifted valuations across large and small cap stocks.
+    isPositive: 1
+  - newsId: MACRO_N01
+    headline: US GDP estimate revised lower on weaker capital spending
+    body: Slower business equipment orders dampened broad economic growth expectations across Wall Street.
+    isPositive: 0
+  - newsId: MACRO_N02
+    headline: Federal Reserve warns interest rates may stay elevated longer
+    body: Tighter monetary policy rhetoric weighed on risk appetite and equity multiples market-wide.
+    isPositive: 0
+  - newsId: MACRO_N03
+    headline: CPI inflation spike surprises traders on sticky service costs
+    body: Hotter consumer price pressures raised concern over squeezing corporate margins and household budgets.
+    isPositive: 0
+  - newsId: MACRO_N04
+    headline: Retail consumer spending slumps as credit delinquencies edge up
+    body: Pullbacks in discretionary household purchases clouded revenue forecasts across major sectors.
+    isPositive: 0
+  - newsId: MACRO_N05
+    headline: Manufacturing activity contracts for second straight month
+    body: Softening industrial orders and export slowdowns pressured sentiment across cyclical and defensive stocks.
+    isPositive: 0
+  - newsId: MACRO_N06
+    headline: Jobless claims jump unexpectedly amid corporate hiring freeze
+    body: Cooling labor figures sparked broader caution over near-term demand and consumer confidence.
+    isPositive: 0
+  - newsId: MACRO_N07
+    headline: Global shipping disruptions stoke broader cost pressures
+    body: Rising container rates and port delays added fresh macro headwinds across domestic supply chains.
+    isPositive: 0

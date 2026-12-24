@@ -130,6 +130,23 @@ namespace StockSim.Runtime.Session
             OnClockUpdated?.Invoke();
         }
 
+        /// <summary>
+        /// Resets simulation speed back to 1x (e.g. when exiting Trading Mode) without changing pause state.
+        /// </summary>
+        public void ResetSpeedTo1x()
+        {
+            if (_session == null) return;
+            if (Math.Abs(_session.Clock.SpeedMultiplier - 1.0d) < 1e-6d) return;
+
+            _session.Clock.SetSpeedMultiplier(1.0d);
+            if (!_session.Clock.IsPaused)
+            {
+                RestartClockLoop();
+            }
+            OnSpeedOrPauseChanged?.Invoke(_session.Clock.SpeedMultiplier, _session.Clock.IsPaused);
+            OnClockUpdated?.Invoke();
+        }
+
         public bool SkipToMarketOpen()
         {
             if (_session == null) return false;
@@ -232,8 +249,8 @@ namespace StockSim.Runtime.Session
 
         public string GetFormattedDate()
         {
-            if (_session == null) return "Mon, 02 Jun 2025";
-            return _session.Clock.CurrentDate.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture);
+            if (_session == null) return "Day 1 | Mon, 02 Jun 2025";
+            return $"Day {_session.Clock.DaysSurvived} | {_session.Clock.CurrentDate.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)}";
         }
 
         public string GetFormattedTime()

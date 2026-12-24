@@ -60,7 +60,9 @@ namespace StockSim.Runtime.Session
         public bool IsInitialized => _session != null;
         public string SelectedCompanyId { get; private set; } = string.Empty;
         public NewsApplicationResult CurrentMorningNews { get; private set; }
+        public List<NewsApplicationResult> CurrentMorningNewsItems { get; private set; } = new List<NewsApplicationResult>();
         public NewsApplicationResult CurrentBreakingNews { get; private set; }
+        public List<(NewsApplicationResult Result, double TriggerSeconds)> CurrentBreakingNewsItems { get; private set; } = new List<(NewsApplicationResult, double)>();
         public double CurrentBreakingNewsTriggerSeconds { get; private set; } = -1.0d;
 
         public MarketStatus CurrentMarketStatus
@@ -88,7 +90,9 @@ namespace StockSim.Runtime.Session
         public event Action OnPricesUpdated;
         public event Action<int> OnHourlyUpdated;
         public event Action<NewsApplicationResult> OnMorningNewsPublished;
+        public event Action<IReadOnlyList<NewsApplicationResult>> OnMorningNewsFeedPublished;
         public event Action<NewsApplicationResult, double> OnBreakingNewsPublished;
+        public event Action<StopLossExecutionEvent> OnStopLossTriggered;
         public event Action<ActiveSpikeAndFadeTip> OnWifeTipTriggered;
         public event Action<int> OnEveningFamilyTimeCompleted;
         public event Action<WeekendOutingResult> OnWeekendOutingCompleted;
@@ -198,7 +202,9 @@ namespace StockSim.Runtime.Session
                 Mathf.Clamp(startDay, 1, DateTime.DaysInMonth(Mathf.Clamp(startYear, 2000, 2100), Mathf.Clamp(startMonth, 1, 12))));
 
             CurrentMorningNews = null;
+            CurrentMorningNewsItems.Clear();
             CurrentBreakingNews = null;
+            CurrentBreakingNewsItems.Clear();
             CurrentBreakingNewsTriggerSeconds = -1.0d;
 
             _session = new MarketSimulationSession(
@@ -210,7 +216,8 @@ namespace StockSim.Runtime.Session
                 startDate,
                 startInitialDay: false,
                 shopCatalog: shopCatalogDatabase != null ? shopCatalogDatabase.ToCoreDefinitions() : null,
-                catalystTemplates: newsDatabase.ToCoreCatalystTemplates());
+                catalystTemplates: newsDatabase.ToCoreCatalystTemplates(),
+                macroNews: newsDatabase.ToCoreMacroEntries());
 
             SubscribeSessionEvents();
 
@@ -622,6 +629,7 @@ namespace StockSim.Runtime.Session
             _session.LoadFromSaveJson(json);
             SyncNewsCacheAfterLoad();
             ClockController.NotifyExternalClockRestored();
+            OnMorningNewsFeedPublished?.Invoke(CurrentMorningNewsItems);
             OnMorningNewsPublished?.Invoke(CurrentMorningNews);
             OnPricesUpdated?.Invoke();
             OnPortfolioOrCashChanged?.Invoke();
@@ -632,18 +640,26 @@ namespace StockSim.Runtime.Session
         private void SyncNewsCacheAfterLoad()
         {
             if (_session == null) return;
-            NewsEntryData morning = _session.NewsScheduler.GetEntryById(_session.NewsScheduler.CurrentMorningNewsId);
-            CurrentMorningNews = morning != null
-                ? new NewsApplicationResult(morning, new List<SectorNewsOutcome>())
-                : null;
-
-            if (_session.NewsScheduler.BreakingTriggeredToday)
+            CurrentMorningNewsItems.Clear();
+            IReadOnlyList<NewsEntryData> morningEntries = _session.NewsScheduler.GetCurrentMorningNewsEntries();
+            for (int i = 0; i < morningEntries.Count; i++)
             {
-                NewsEntryData breaking = _session.NewsScheduler.GetEntryById(_session.NewsScheduler.ScheduledBreakingNewsId);
-                CurrentBreakingNews = breaking != null
-                    ? new NewsApplicationResult(breaking, new List<SectorNewsOutcome>())
-                    : null;
-                CurrentBreakingNewsTriggerSeconds = _session.NewsScheduler.ScheduledBreakingTriggerSeconds;
+                CurrentMorningNewsItems.Add(new NewsApplicationResult(morningEntries[i], new List<SectorNewsOutcome>()));
+            }
+            CurrentMorningNews = CurrentMorningNewsItems.Count > 0 ? CurrentMorningNewsItems[0] : null;
+
+            CurrentBreakingNewsItems.Clear();
+            var breakingEntries = _session.NewsScheduler.GetTriggeredBreakingNewsEntries();
+            for (int i = 0; i < breakingEntries.Count; i++)
+            {
+                CurrentBreakingNewsItems.Add((new NewsApplicationResult(breakingEntries[i].Entry, new List<SectorNewsOutcome>()), breakingEntries[i].TriggerSeconds));
+            }
+
+            if (CurrentBreakingNewsItems.Count > 0)
+            {
+                var last = CurrentBreakingNewsItems[CurrentBreakingNewsItems.Count - 1];
+                CurrentBreakingNews = last.Result;
+                CurrentBreakingNewsTriggerSeconds = last.TriggerSeconds;
             }
             else
             {
@@ -667,7 +683,7 @@ namespace StockSim.Runtime.Session
                 .ToList();
         }
 
-        public TradeResult ExecuteLockedBuy(string companyId, int quantity, double lockedPrice)
+        public TradeResult ExecuteLockedBuy(string companyId, int quantity, double lockedPrice, double? optionalStopLossPrice = null)
         {
             if (_session == null)
             {
@@ -681,11 +697,36 @@ namespace StockSim.Runtime.Session
                 lockedPrice,
                 _session.Clock.IsMarketOpen,
                 ref cash,
-                _session.PricingEngine.CompaniesById);
+                _session.PricingEngine.CompaniesById,
+                optionalStopLossPrice);
 
             if (result.Success)
             {
                 _session.Financials.AvailableCash = cash;
+                OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+            }
+            return result;
+        }
+
+        public StopLossResult SetStopLoss(string companyId, double stopLossPrice)
+        {
+            if (_session == null) return new StopLossResult(false, "Session not initialized.", 0.0d);
+            StopLossResult result = _session.SetStopLoss(companyId, stopLossPrice);
+            if (result.Success)
+            {
+                OnPortfolioOrCashChanged?.Invoke();
+                if (ShouldPersistDiskSave()) SaveToDisk();
+            }
+            return result;
+        }
+
+        public StopLossResult ClearStopLoss(string companyId)
+        {
+            if (_session == null) return new StopLossResult(false, "Session not initialized.", 0.0d);
+            StopLossResult result = _session.ClearStopLoss(companyId);
+            if (result.Success)
+            {
                 OnPortfolioOrCashChanged?.Invoke();
                 if (ShouldPersistDiskSave()) SaveToDisk();
             }
@@ -814,7 +855,9 @@ namespace StockSim.Runtime.Session
         {
             if (_session == null) return;
             _session.OnMorningNewsPublished += HandleMorningNews;
+            _session.OnMorningNewsFeedPublished += HandleMorningNewsFeed;
             _session.OnBreakingNewsPublished += HandleBreakingNews;
+            _session.OnStopLossTriggered += HandleStopLossTriggered;
             _session.OnWifeTipTriggered += HandleWifeTipTriggered;
             _session.OnEveningFamilyTimeCompleted += HandleEveningFamilyTimeCompleted;
             _session.OnWeekendOutingCompleted += HandleWeekendOutingCompleted;
@@ -839,7 +882,9 @@ namespace StockSim.Runtime.Session
         {
             if (_session == null) return;
             _session.OnMorningNewsPublished -= HandleMorningNews;
+            _session.OnMorningNewsFeedPublished -= HandleMorningNewsFeed;
             _session.OnBreakingNewsPublished -= HandleBreakingNews;
+            _session.OnStopLossTriggered -= HandleStopLossTriggered;
             _session.OnWifeTipTriggered -= HandleWifeTipTriggered;
             _session.OnEveningFamilyTimeCompleted -= HandleEveningFamilyTimeCompleted;
             _session.OnWeekendOutingCompleted -= HandleWeekendOutingCompleted;
@@ -864,16 +909,42 @@ namespace StockSim.Runtime.Session
         {
             CurrentMorningNews = result;
             CurrentBreakingNews = null;
+            CurrentBreakingNewsItems.Clear();
             CurrentBreakingNewsTriggerSeconds = -1.0d;
             OnMorningNewsPublished?.Invoke(result);
+        }
+
+        private void HandleMorningNewsFeed(IReadOnlyList<NewsApplicationResult> items)
+        {
+            CurrentMorningNewsItems.Clear();
+            if (items != null)
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i]?.Entry != null) CurrentMorningNewsItems.Add(items[i]);
+                }
+            }
+            CurrentMorningNews = CurrentMorningNewsItems.Count > 0 ? CurrentMorningNewsItems[0] : null;
+            CurrentBreakingNews = null;
+            CurrentBreakingNewsItems.Clear();
+            CurrentBreakingNewsTriggerSeconds = -1.0d;
+            OnMorningNewsFeedPublished?.Invoke(CurrentMorningNewsItems);
         }
 
         private void HandleBreakingNews(NewsApplicationResult result)
         {
             CurrentBreakingNews = result;
             CurrentBreakingNewsTriggerSeconds = _session != null ? _session.Clock.InGameSeconds : -1.0d;
+            CurrentBreakingNewsItems.Add((result, CurrentBreakingNewsTriggerSeconds));
             OnBreakingNewsPublished?.Invoke(result, CurrentBreakingNewsTriggerSeconds);
             OnPricesUpdated?.Invoke();
+        }
+
+        private void HandleStopLossTriggered(StopLossExecutionEvent evt)
+        {
+            OnStopLossTriggered?.Invoke(evt);
+            OnPortfolioOrCashChanged?.Invoke();
+            if (ShouldPersistDiskSave()) SaveToDisk();
         }
 
         private void HandleWifeTipTriggered(ActiveSpikeAndFadeTip tip)

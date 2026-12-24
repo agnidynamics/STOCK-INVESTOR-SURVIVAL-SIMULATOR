@@ -140,6 +140,17 @@ namespace StockSim.Data
         [SerializeField] private int daughterPlayInterruptMoodBoost = 5;
         [SerializeField] private double daughterPlayInterruptCalmHours = 18.0d;
 
+        [Header("Sprint 3C-1: Multi-Headline News Manager (SDD v1.4)")]
+        [SerializeField] private double macroDailyChance = 0.60d;
+        [SerializeField] private double macroMinImpact = 0.008d;
+        [SerializeField] private double macroMaxImpact = 0.015d;
+        [SerializeField] private int sectorDailyMinCount = 1;
+        [SerializeField] private int sectorDailyMaxCount = 2;
+        [SerializeField] private int companyCatalystWeeklyMin = 1;
+        [SerializeField] private int companyCatalystWeeklyMax = 2;
+        [SerializeField] private double companyCatalystDailyChance = 0.30d;
+        [SerializeField] private double breakingCompanyCatalystChance = 0.25d;
+
         public RiskTierBalanceData SafeTier => safeTier;
         public RiskTierBalanceData SteadyTier => steadyTier;
         public RiskTierBalanceData RiskyTier => riskyTier;
@@ -233,6 +244,15 @@ namespace StockSim.Data
         public int DaughterPlayInterruptTimeMinutes => daughterPlayInterruptTimeMinutes;
         public int DaughterPlayInterruptMoodBoost => daughterPlayInterruptMoodBoost;
         public double DaughterPlayInterruptCalmHours => daughterPlayInterruptCalmHours;
+        public double MacroDailyChance => macroDailyChance;
+        public double MacroMinImpact => macroMinImpact;
+        public double MacroMaxImpact => macroMaxImpact;
+        public int SectorDailyMinCount => sectorDailyMinCount;
+        public int SectorDailyMaxCount => sectorDailyMaxCount;
+        public int CompanyCatalystWeeklyMin => companyCatalystWeeklyMin;
+        public int CompanyCatalystWeeklyMax => companyCatalystWeeklyMax;
+        public double CompanyCatalystDailyChance => companyCatalystDailyChance;
+        public double BreakingCompanyCatalystChance => breakingCompanyCatalystChance;
 
         public void ApplySddDefaults()
         {
@@ -339,6 +359,20 @@ namespace StockSim.Data
             daughterPlayInterruptTimeMinutes = 60;
             daughterPlayInterruptMoodBoost = 5;
             daughterPlayInterruptCalmHours = 18.0d;
+            ApplyV14Defaults();
+        }
+
+        public void ApplyV14Defaults()
+        {
+            macroDailyChance = 0.60d;
+            macroMinImpact = 0.008d;
+            macroMaxImpact = 0.015d;
+            sectorDailyMinCount = 1;
+            sectorDailyMaxCount = 2;
+            companyCatalystWeeklyMin = 1;
+            companyCatalystWeeklyMax = 2;
+            companyCatalystDailyChance = 0.30d;
+            breakingCompanyCatalystChance = 0.25d;
         }
 
         public MarketBalanceSettings ToCoreSettings()
@@ -437,7 +471,16 @@ namespace StockSim.Data
                 DaughterHugCalmHours = daughterHugCalmHours,
                 DaughterPlayInterruptTimeMinutes = daughterPlayInterruptTimeMinutes,
                 DaughterPlayInterruptMoodBoost = daughterPlayInterruptMoodBoost,
-                DaughterPlayInterruptCalmHours = daughterPlayInterruptCalmHours
+                DaughterPlayInterruptCalmHours = daughterPlayInterruptCalmHours,
+                MacroDailyChance = macroDailyChance,
+                MacroMinImpact = macroMinImpact,
+                MacroMaxImpact = macroMaxImpact,
+                SectorDailyMinCount = sectorDailyMinCount,
+                SectorDailyMaxCount = sectorDailyMaxCount,
+                CompanyCatalystWeeklyMin = companyCatalystWeeklyMin,
+                CompanyCatalystWeeklyMax = companyCatalystWeeklyMax,
+                CompanyCatalystDailyChance = companyCatalystDailyChance,
+                BreakingCompanyCatalystChance = breakingCompanyCatalystChance
             };
         }
     }

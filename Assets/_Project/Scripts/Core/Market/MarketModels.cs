@@ -175,6 +175,17 @@ namespace StockSim.Core.Market
         public int DaughterPlayInterruptMoodBoost { get; set; } = 5;
         public double DaughterPlayInterruptCalmHours { get; set; } = 18.0d;
 
+        // Sprint 3C-1: Multi-Headline News Manager (SDD v1.4 §§4.1-4.3)
+        public double MacroDailyChance { get; set; } = 0.60d;
+        public double MacroMinImpact { get; set; } = 0.008d;
+        public double MacroMaxImpact { get; set; } = 0.015d;
+        public int SectorDailyMinCount { get; set; } = 1;
+        public int SectorDailyMaxCount { get; set; } = 2;
+        public int CompanyCatalystWeeklyMin { get; set; } = 1;
+        public int CompanyCatalystWeeklyMax { get; set; } = 2;
+        public double CompanyCatalystDailyChance { get; set; } = 0.30d;
+        public double BreakingCompanyCatalystChance { get; set; } = 0.25d;
+
         public RiskTierBalance GetTierBalance(RiskTier tier)
         {
             switch (tier)

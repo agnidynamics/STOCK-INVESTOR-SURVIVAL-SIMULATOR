@@ -117,3 +117,12 @@ MonoBehaviour:
   daughterPlayInterruptTimeMinutes: 60
   daughterPlayInterruptMoodBoost: 5
   daughterPlayInterruptCalmHours: 18
+  macroDailyChance: 0.6
+  macroMinImpact: 0.008
+  macroMaxImpact: 0.015
+  sectorDailyMinCount: 1
+  sectorDailyMaxCount: 2
+  companyCatalystWeeklyMin: 1
+  companyCatalystWeeklyMax: 2
+  companyCatalystDailyChance: 0.3
+  breakingCompanyCatalystChance: 0.25

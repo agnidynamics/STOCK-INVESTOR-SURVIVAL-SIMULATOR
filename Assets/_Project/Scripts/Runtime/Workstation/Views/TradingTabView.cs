@@ -35,6 +35,9 @@ namespace StockSim.Runtime.Workstation.Views
         [SerializeField] private TMP_Text posAvgCostText;
         [SerializeField] private TMP_Text posMarketValueText;
         [SerializeField] private TMP_Text posUnrealizedPnLText;
+        [SerializeField] private TMP_Text posStopLossText;
+        [SerializeField] private Button editStopLossButton;
+        [SerializeField] private TMP_Text editStopLossLabel;
 
         [Header("Intraday Chart")]
         [SerializeField] private TMP_Text chartRefLabel;
@@ -51,6 +54,7 @@ namespace StockSim.Runtime.Workstation.Views
         private Action<string> _onCompanyInfoClicked;
         private Action<string> _onBuyClicked;
         private Action<string> _onSellClicked;
+        private Action<string> _onEditStopLossClicked;
         private bool _hasButtonState;
         private MarketStatus _lastMarketStatus;
         private bool _lastCanBuy;
@@ -60,18 +64,21 @@ namespace StockSim.Runtime.Workstation.Views
         public Button BuyButton => buyButton;
         public Button SellButton => sellButton;
         public Button CompanyInfoButton => companyInfoButton;
+        public Button EditStopLossButton => editStopLossButton;
 
         public void Bind(
             MarketSessionController session,
             Action<string> onCompanyInfoClicked,
             Action<string> onBuyClicked,
-            Action<string> onSellClicked)
+            Action<string> onSellClicked,
+            Action<string> onEditStopLossClicked = null)
         {
             Unbind();
             _session = session;
             _onCompanyInfoClicked = onCompanyInfoClicked;
             _onBuyClicked = onBuyClicked;
             _onSellClicked = onSellClicked;
+            _onEditStopLossClicked = onEditStopLossClicked;
 
             if (companyInfoButton != null)
             {
@@ -98,6 +105,15 @@ namespace StockSim.Runtime.Workstation.Views
                 {
                     string id = ResolveSelectedCompanyId();
                     if (!string.IsNullOrEmpty(id)) _onSellClicked?.Invoke(id);
+                });
+            }
+            if (editStopLossButton != null)
+            {
+                editStopLossButton.onClick.RemoveAllListeners();
+                editStopLossButton.onClick.AddListener(() =>
+                {
+                    string id = ResolveSelectedCompanyId();
+                    if (!string.IsNullOrEmpty(id)) _onEditStopLossClicked?.Invoke(id);
                 });
             }
 
@@ -253,6 +269,18 @@ namespace StockSim.Runtime.Workstation.Views
                 {
                     posUnrealizedPnLText.text = $"{InvestorProTheme.FormatSignedCurrency(unrealizedUsd)} ({InvestorProTheme.FormatSignedPercent(unrealizedPct)})";
                     posUnrealizedPnLText.color = InvestorProTheme.GetDeltaColor(unrealizedUsd);
+                }
+                if (posStopLossText != null)
+                {
+                    bool hasSl = holding.StopLossPrice > 0.0d;
+                    posStopLossText.text = hasSl
+                        ? InvestorProTheme.FormatCurrency(holding.StopLossPrice)
+                        : "None";
+                    posStopLossText.color = hasSl ? InvestorProTheme.WarningAmber : InvestorProTheme.TextMuted;
+                }
+                if (editStopLossLabel != null)
+                {
+                    editStopLossLabel.text = holding.StopLossPrice > 0.0d ? "Edit SL" : "Set SL";
                 }
             }
 

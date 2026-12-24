@@ -67,33 +67,76 @@ namespace StockSim.Core.Market
 
         public NewsApplicationResult PrepareTradingDay(NewsEntryData morningNews, bool promotePreviousClose)
         {
-            _activeSpikeAndFadeTip = null;
-            var outcomesBySector = new Dictionary<MarketSector, SectorNewsOutcome>();
-            var outcomeList = new List<SectorNewsOutcome>();
-
-            if (morningNews != null && !morningNews.IsCompanyCatalyst)
+            if (morningNews == null)
             {
-                RollSectorOutcomes(
-                    morningNews.PositiveSectors,
-                    +1,
-                    _settings.MorningNewsBaseMin,
-                    _settings.MorningNewsBaseMax,
-                    includeGapRatio: true,
-                    outcomesBySector,
-                    outcomeList);
-                RollSectorOutcomes(
-                    morningNews.NegativeSectors,
-                    -1,
-                    _settings.MorningNewsBaseMin,
-                    _settings.MorningNewsBaseMax,
-                    includeGapRatio: true,
-                    outcomesBySector,
-                    outcomeList);
+                List<NewsApplicationResult> empty = PrepareTradingDayMulti(null, promotePreviousClose);
+                return empty.Count > 0 ? empty[0] : new NewsApplicationResult(null, new List<SectorNewsOutcome>());
             }
 
-            bool hasCompanyCatalyst = morningNews != null
-                && morningNews.IsCompanyCatalyst
-                && !string.IsNullOrEmpty(morningNews.TargetCompanyId);
+            List<NewsApplicationResult> results = PrepareTradingDayMulti(new[] { morningNews }, promotePreviousClose);
+            return results.Count > 0 ? results[0] : new NewsApplicationResult(morningNews, new List<SectorNewsOutcome>());
+        }
+
+        public List<NewsApplicationResult> PrepareTradingDayMulti(IReadOnlyList<NewsEntryData> morningNewsItems, bool promotePreviousClose)
+        {
+            _activeSpikeAndFadeTip = null;
+            var results = new List<NewsApplicationResult>();
+            var sectorOutcomesBySector = new Dictionary<MarketSector, SectorNewsOutcome>();
+            var catalystByCompanyId = new Dictionary<string, NewsEntryData>(StringComparer.Ordinal);
+
+            bool hasMacro = false;
+            int macroSign = 1;
+            double macroBaseMagnitude = 0.0d;
+            double macroGapRatio = 0.0d;
+            bool macroIsFade = false;
+
+            if (morningNewsItems != null)
+            {
+                for (int i = 0; i < morningNewsItems.Count; i++)
+                {
+                    NewsEntryData item = morningNewsItems[i];
+                    if (item == null) continue;
+
+                    if (item.Tier == NewsTier.Macro)
+                    {
+                        if (!hasMacro)
+                        {
+                            hasMacro = true;
+                            macroSign = item.IsPositiveMacro ? 1 : -1;
+                            macroBaseMagnitude = _rng.NextRange(_settings.MacroMinImpact, _settings.MacroMaxImpact);
+                            macroIsFade = _rng.NextDouble() < _settings.FadeProbability;
+                            macroGapRatio = _rng.NextRange(_settings.GapRatioMin, _settings.GapRatioMax);
+                        }
+                        results.Add(new NewsApplicationResult(item, new List<SectorNewsOutcome>()));
+                    }
+                    else if (item.IsCompanyCatalyst && !string.IsNullOrEmpty(item.TargetCompanyId))
+                    {
+                        catalystByCompanyId[item.TargetCompanyId] = item;
+                        results.Add(new NewsApplicationResult(item, new List<SectorNewsOutcome>()));
+                    }
+                    else
+                    {
+                        var itemOutcomes = new List<SectorNewsOutcome>();
+                        RollSectorOutcomes(
+                            item.PositiveSectors,
+                            +1,
+                            _settings.MorningNewsBaseMin,
+                            _settings.MorningNewsBaseMax,
+                            includeGapRatio: true,
+                            sectorOutcomesBySector,
+                            itemOutcomes);
+                        RollSectorOutcomes(
+                            item.NegativeSectors,
+                            -1,
+                            _settings.MorningNewsBaseMin,
+                            _settings.MorningNewsBaseMax,
+                            includeGapRatio: true,
+                            sectorOutcomesBySector,
+                            itemOutcomes);
+                        results.Add(new NewsApplicationResult(item, itemOutcomes));
+                    }
+                }
+            }
 
             for (int i = 0; i < _companies.Count; i++)
             {
@@ -117,27 +160,49 @@ namespace StockSim.Core.Market
 
                 RiskTierBalance tier = _settings.GetTierBalance(state.Definition.RiskTier);
 
-                if (hasCompanyCatalyst && string.Equals(morningNews.TargetCompanyId, state.Definition.CompanyId, StringComparison.Ordinal))
+                double macroRaw = 0.0d;
+                double macroEventImpact = 0.0d;
+                double macroOpenImpact = 0.0d;
+                if (hasMacro)
+                {
+                    macroRaw = macroSign * macroBaseMagnitude * tier.NewsMultiplier;
+                    macroEventImpact = !macroIsFade ? macroRaw : -macroRaw * _settings.FadeReversalFactor;
+                    macroOpenImpact = !macroIsFade ? macroEventImpact * macroGapRatio : macroRaw * _settings.FadeOpenGapRatio;
+                }
+
+                bool hasSectorHit = sectorOutcomesBySector.TryGetValue(state.Definition.Sector, out SectorNewsOutcome sectorOutcome);
+                double sectorRaw = 0.0d;
+                double sectorEventImpact = 0.0d;
+                double sectorOpenImpact = 0.0d;
+                if (hasSectorHit)
+                {
+                    sectorRaw = sectorOutcome.HeadlineSign * sectorOutcome.BaseMagnitude * tier.NewsMultiplier;
+                    sectorEventImpact = !sectorOutcome.IsFade ? sectorRaw : -sectorRaw * _settings.FadeReversalFactor;
+                    sectorOpenImpact = !sectorOutcome.IsFade ? sectorEventImpact * sectorOutcome.OpeningGapRatio : sectorRaw * _settings.FadeOpenGapRatio;
+                }
+
+                if (catalystByCompanyId.TryGetValue(state.Definition.CompanyId, out NewsEntryData catalyst))
                 {
                     double variance = _rng.NextRange(_settings.CatalystVarianceMin, _settings.CatalystVarianceMax);
                     double day1Target = CatalystCalculator.CalculateDay1TargetPercent(
-                        morningNews.CatalystType,
-                        morningNews.DealValueUsd,
+                        catalyst.CatalystType,
+                        catalyst.DealValueUsd,
                         state.Definition.MarketCapitalizationUsd,
-                        morningNews.IsPositiveCatalyst,
-                        morningNews.IsExtremeCatalyst,
+                        catalyst.IsPositiveCatalyst,
+                        catalyst.IsExtremeCatalyst,
                         variance,
                         _settings);
                     bool isFade = _rng.NextDouble() < _settings.CatalystFadeProbability;
                     double gapRatio = _rng.NextRange(_settings.CatalystGapRatioMin, _settings.CatalystGapRatioMax);
-                    double catalystClamp = morningNews.IsExtremeCatalyst
+                    double catalystClamp = catalyst.IsExtremeCatalyst
                         ? _settings.CatalystExtremeClamp
                         : _settings.CatalystStandardClamp;
 
-                    double eventTargetImpact = !isFade
-                        ? day1Target
-                        : -day1Target * _settings.FadeReversalFactor;
-                    double combinedTarget = eventTargetImpact + pendingFollowThrough;
+                    double catalystImpact = !isFade ? day1Target : -day1Target * _settings.FadeReversalFactor;
+                    double catalystOpenImpact = !isFade ? catalystImpact * gapRatio : day1Target * _settings.CatalystFadeOpenGapRatio;
+
+                    // Combine Macro + Sector + Company Catalyst; catalyst clamp overrides sector RiskTier clamp!
+                    double combinedTarget = catalystImpact + macroEventImpact + sectorEventImpact + pendingFollowThrough;
                     double clampedNetImpact = MathUtil.Clamp(combinedTarget, -catalystClamp, catalystClamp);
 
                     state.AffectedByMorningNews = true;
@@ -147,56 +212,46 @@ namespace StockSim.Core.Market
                     state.ActiveCatalystClamp = catalystClamp;
                     state.AccumulatedNewsTargetImpact = combinedTarget;
                     state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + clampedNetImpact));
+                    state.OpenPrice = MathUtil.EnforcePriceFloor(
+                        state.PreviousClose * (1.0d + MathUtil.Clamp(catalystOpenImpact + macroOpenImpact * 0.5d + sectorOpenImpact * 0.5d, -catalystClamp, catalystClamp)));
 
-                    if (!isFade)
+                    if (!isFade && Math.Abs(day1Target) >= _settings.CatalystFollowThroughMinAbs)
                     {
-                        state.OpenPrice = MathUtil.EnforcePriceFloor(
-                            state.PreviousClose * (1.0d + clampedNetImpact * gapRatio));
-
-                        if (Math.Abs(clampedNetImpact) >= _settings.CatalystFollowThroughMinAbs)
-                        {
-                            state.PendingFollowThroughImpact = clampedNetImpact * _settings.CatalystFollowThroughFactor;
-                        }
-                    }
-                    else
-                    {
-                        state.OpenPrice = MathUtil.EnforcePriceFloor(
-                            state.PreviousClose * (1.0d + day1Target * _settings.CatalystFadeOpenGapRatio));
+                        double clampedDay1 = MathUtil.Clamp(day1Target, -catalystClamp, catalystClamp);
+                        state.PendingFollowThroughImpact = clampedDay1 * _settings.CatalystFollowThroughFactor;
                     }
                 }
-                else if (outcomesBySector.TryGetValue(state.Definition.Sector, out SectorNewsOutcome outcome))
+                else if (hasSectorHit || hasMacro)
                 {
-                    double rawImpact = outcome.HeadlineSign * outcome.BaseMagnitude * tier.NewsMultiplier;
-                    double eventTargetImpact = !outcome.IsFade
-                        ? rawImpact
-                        : -rawImpact * _settings.FadeReversalFactor;
-
-                    double combinedImpact = eventTargetImpact + pendingFollowThrough;
+                    // Macro + Sector stacking clamped strictly by RiskTier.MaxClamp (with follow-through support)
+                    double combinedImpact = macroEventImpact + sectorEventImpact + pendingFollowThrough;
                     double effectiveClamp = Math.Abs(pendingFollowThrough) > 1e-6d
                         ? Math.Max(tier.MaxClamp, Math.Abs(pendingFollowThrough) + tier.MaxClamp * 0.5d)
                         : tier.MaxClamp;
                     double clampedNetImpact = MathUtil.Clamp(combinedImpact, -effectiveClamp, effectiveClamp);
 
-                    state.AffectedByMorningNews = true;
-                    state.MorningFadeOccurred = outcome.IsFade;
-                    state.HasNewsImpactToday = true;
-                    state.AccumulatedNewsTargetImpact = combinedImpact;
-                    state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + clampedNetImpact));
-
-                    if (!outcome.IsFade)
+                    // Preserve exact historical OpenPrice formula when only a single sector story hits (zero macro)
+                    double openDelta;
+                    if (!hasMacro && hasSectorHit)
                     {
-                        state.OpenPrice = MathUtil.EnforcePriceFloor(
-                            state.PreviousClose * (1.0d + clampedNetImpact * outcome.OpeningGapRatio));
+                        openDelta = !sectorOutcome.IsFade
+                            ? clampedNetImpact * sectorOutcome.OpeningGapRatio
+                            : sectorRaw * _settings.FadeOpenGapRatio;
                     }
                     else
                     {
-                        state.OpenPrice = MathUtil.EnforcePriceFloor(
-                            state.PreviousClose * (1.0d + rawImpact * _settings.FadeOpenGapRatio));
+                        openDelta = MathUtil.Clamp(macroOpenImpact + sectorOpenImpact, -effectiveClamp, effectiveClamp);
                     }
+
+                    state.AffectedByMorningNews = hasSectorHit || hasMacro;
+                    state.MorningFadeOccurred = hasSectorHit ? sectorOutcome.IsFade : macroIsFade;
+                    state.HasNewsImpactToday = true;
+                    state.AccumulatedNewsTargetImpact = combinedImpact;
+                    state.TargetPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + clampedNetImpact));
+                    state.OpenPrice = MathUtil.EnforcePriceFloor(state.PreviousClose * (1.0d + openDelta));
                 }
                 else
                 {
-                    // Unaffected companies: no opening gap, pure normal daily drift (+ any Day-2 catalyst follow-through).
                     double normalImpact = _rng.NextRange(-tier.NormalDailyRange, tier.NormalDailyRange);
                     if (Math.Abs(pendingFollowThrough) > 1e-6d)
                     {
@@ -216,7 +271,7 @@ namespace StockSim.Core.Market
                 }
             }
 
-            return new NewsApplicationResult(morningNews, outcomeList);
+            return results;
         }
 
         public NewsApplicationResult ApplyBreakingNews(NewsEntryData breakingNews)

@@ -17,6 +17,7 @@ namespace StockSim.Core.Persistence
             var root = new Dictionary<string, object>(StringComparer.Ordinal)
             {
                 ["schemaVersion"] = dto.SchemaVersion,
+                ["daysSurvived"] = dto.DaysSurvived,
                 ["availableCash"] = dto.AvailableCash,
                 ["outstandingLoan"] = dto.OutstandingLoan,
                 ["overdueBillAmount"] = dto.OverdueBillAmount,
@@ -66,13 +67,19 @@ namespace StockSim.Core.Persistence
                 },
                 ["news"] = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
+                    ["macroPoolIds"] = ToObjectList(news.MacroPoolIds),
                     ["morningPoolIds"] = ToObjectList(news.MorningPoolIds),
                     ["breakingPoolIds"] = ToObjectList(news.BreakingPoolIds),
                     ["morningCatalystPoolIds"] = ToObjectList(news.MorningCatalystPoolIds),
                     ["breakingCatalystPoolIds"] = ToObjectList(news.BreakingCatalystPoolIds),
                     ["currentBreakingNewsProbability"] = news.CurrentBreakingNewsProbability,
                     ["breakingNewsCountThisWeek"] = news.BreakingNewsCountThisWeek,
+                    ["weeklyCompanyCatalystCount"] = news.WeeklyCompanyCatalystCount,
+                    ["weeklyCompanyCatalystBudget"] = news.WeeklyCompanyCatalystBudget,
                     ["currentMorningNewsId"] = news.CurrentMorningNewsId ?? string.Empty,
+                    ["currentMorningNewsIds"] = ToObjectList(news.CurrentMorningNewsIds),
+                    ["triggeredBreakingNewsIds"] = ToObjectList(news.TriggeredBreakingNewsIds),
+                    ["triggeredBreakingNewsSeconds"] = ToDoubleObjectList(news.TriggeredBreakingNewsSeconds),
                     ["hasScheduledBreakingToday"] = news.HasScheduledBreakingToday,
                     ["scheduledBreakingNewsId"] = news.ScheduledBreakingNewsId ?? string.Empty,
                     ["scheduledBreakingTriggerSeconds"] = news.ScheduledBreakingTriggerSeconds,
@@ -80,7 +87,8 @@ namespace StockSim.Core.Persistence
                     ["todayDisplayedNewsIds"] = ToObjectList(news.TodayDisplayedNewsIds),
                     ["lastCatalystCompanyId"] = news.LastCatalystCompanyId ?? string.Empty,
                     ["currentMorningCatalyst"] = SerializeDynamicNews(news.CurrentMorningCatalyst),
-                    ["scheduledBreakingCatalyst"] = SerializeDynamicNews(news.ScheduledBreakingCatalyst)
+                    ["scheduledBreakingCatalyst"] = SerializeDynamicNews(news.ScheduledBreakingCatalyst),
+                    ["dynamicNewsEntries"] = SerializeDynamicNewsList(news.DynamicNewsEntries)
                 },
                 ["companies"] = SerializeCompanies(dto.Companies),
                 ["holdings"] = SerializeHoldings(dto.Holdings)
@@ -100,6 +108,7 @@ namespace StockSim.Core.Persistence
             var dto = new SaveDataDto
             {
                 SchemaVersion = GetInt(root, "schemaVersion", 1),
+                DaysSurvived = GetInt(root, "daysSurvived", 0),
                 AvailableCash = GetDouble(root, "availableCash", 5000.00d),
                 OutstandingLoan = GetDouble(root, "outstandingLoan", 10000.00d),
                 OverdueBillAmount = GetDouble(root, "overdueBillAmount", 0.0d),
@@ -165,13 +174,19 @@ namespace StockSim.Core.Persistence
             {
                 dto.News = new NewsSchedulerSaveDto
                 {
+                    MacroPoolIds = GetStringList(newsDict, "macroPoolIds"),
                     MorningPoolIds = GetStringList(newsDict, "morningPoolIds"),
                     BreakingPoolIds = GetStringList(newsDict, "breakingPoolIds"),
                     MorningCatalystPoolIds = GetStringList(newsDict, "morningCatalystPoolIds"),
                     BreakingCatalystPoolIds = GetStringList(newsDict, "breakingCatalystPoolIds"),
                     CurrentBreakingNewsProbability = GetDouble(newsDict, "currentBreakingNewsProbability", 0.30d),
                     BreakingNewsCountThisWeek = GetInt(newsDict, "breakingNewsCountThisWeek", 0),
+                    WeeklyCompanyCatalystCount = GetInt(newsDict, "weeklyCompanyCatalystCount", 0),
+                    WeeklyCompanyCatalystBudget = GetInt(newsDict, "weeklyCompanyCatalystBudget", 1),
                     CurrentMorningNewsId = GetString(newsDict, "currentMorningNewsId", string.Empty),
+                    CurrentMorningNewsIds = GetStringList(newsDict, "currentMorningNewsIds"),
+                    TriggeredBreakingNewsIds = GetStringList(newsDict, "triggeredBreakingNewsIds"),
+                    TriggeredBreakingNewsSeconds = GetDoubleList(newsDict, "triggeredBreakingNewsSeconds"),
                     HasScheduledBreakingToday = GetBool(newsDict, "hasScheduledBreakingToday", false),
                     ScheduledBreakingNewsId = GetString(newsDict, "scheduledBreakingNewsId", string.Empty),
                     ScheduledBreakingTriggerSeconds = GetDouble(newsDict, "scheduledBreakingTriggerSeconds", -1.0d),
@@ -179,7 +194,8 @@ namespace StockSim.Core.Persistence
                     TodayDisplayedNewsIds = GetStringList(newsDict, "todayDisplayedNewsIds"),
                     LastCatalystCompanyId = GetString(newsDict, "lastCatalystCompanyId", string.Empty),
                     CurrentMorningCatalyst = TryGetDict(newsDict, "currentMorningCatalyst", out var mcDict) ? DeserializeDynamicNews(mcDict) : null,
-                    ScheduledBreakingCatalyst = TryGetDict(newsDict, "scheduledBreakingCatalyst", out var bcDict) ? DeserializeDynamicNews(bcDict) : null
+                    ScheduledBreakingCatalyst = TryGetDict(newsDict, "scheduledBreakingCatalyst", out var bcDict) ? DeserializeDynamicNews(bcDict) : null,
+                    DynamicNewsEntries = DeserializeDynamicNewsList(newsDict, "dynamicNewsEntries")
                 };
             }
 
@@ -275,7 +291,8 @@ namespace StockSim.Core.Persistence
                     ["companyId"] = h.CompanyId ?? string.Empty,
                     ["sharesOwned"] = h.SharesOwned,
                     ["averagePurchasePrice"] = h.AveragePurchasePrice,
-                    ["remainingCostBasis"] = h.RemainingCostBasis
+                    ["remainingCostBasis"] = h.RemainingCostBasis,
+                    ["stopLossPrice"] = h.StopLossPrice
                 });
             }
 
@@ -367,7 +384,8 @@ namespace StockSim.Core.Persistence
                     CompanyId = GetString(d, "companyId", string.Empty),
                     SharesOwned = GetInt(d, "sharesOwned", 0),
                     AveragePurchasePrice = GetDouble(d, "averagePurchasePrice", 0.0d),
-                    RemainingCostBasis = GetDouble(d, "remainingCostBasis", 0.0d)
+                    RemainingCostBasis = GetDouble(d, "remainingCostBasis", 0.0d),
+                    StopLossPrice = GetDouble(d, "stopLossPrice", 0.0d)
                 });
             }
 
@@ -513,6 +531,52 @@ namespace StockSim.Core.Persistence
             }
 
             return dto;
+        }
+
+        private static List<object> SerializeDynamicNewsList(List<DynamicNewsSaveDto> entries)
+        {
+            var list = new List<object>();
+            if (entries == null) return list;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var serialized = SerializeDynamicNews(entries[i]);
+                if (serialized != null) list.Add(serialized);
+            }
+            return list;
+        }
+
+        private static List<DynamicNewsSaveDto> DeserializeDynamicNewsList(Dictionary<string, object> dict, string key)
+        {
+            var result = new List<DynamicNewsSaveDto>();
+            if (!TryGetList(dict, key, out var raw)) return result;
+            for (int i = 0; i < raw.Count; i++)
+            {
+                if (raw[i] is Dictionary<string, object> item)
+                {
+                    var dto = DeserializeDynamicNews(item);
+                    if (dto != null) result.Add(dto);
+                }
+            }
+            return result;
+        }
+
+        private static List<object> ToDoubleObjectList(List<double> source)
+        {
+            var list = new List<object>();
+            if (source == null) return list;
+            for (int i = 0; i < source.Count; i++) list.Add(source[i]);
+            return list;
+        }
+
+        private static List<double> GetDoubleList(Dictionary<string, object> dict, string key)
+        {
+            var result = new List<double>();
+            if (!TryGetList(dict, key, out var raw)) return result;
+            for (int i = 0; i < raw.Count; i++)
+            {
+                if (raw[i] is double d) result.Add(d);
+            }
+            return result;
         }
 
         private static List<object> ToObjectList(List<string> source)

@@ -1,8 +1,10 @@
 using System.Globalization;
 using SISS.UI.HUD;
 using StockSim.Core.Household;
+using StockSim.Core.Portfolio;
 using StockSim.Runtime.Player;
 using StockSim.Runtime.Session;
+using StockSim.Runtime.Workstation.Views;
 using UnityEngine;
 
 namespace StockSim.Runtime.Household
@@ -147,7 +149,7 @@ namespace StockSim.Runtime.Household
                 return;
             }
 
-            string dateStr = sessionController.Session.Clock.CurrentDate.ToString("ddd, MMM dd", CultureInfo.InvariantCulture);
+            string dateStr = $"Day {sessionController.Session.Clock.DaysSurvived} | {sessionController.Session.Clock.CurrentDate.ToString("ddd, MMM dd", CultureInfo.InvariantCulture)}";
             string timeStr = sessionController.GetFormattedTime();
             hudController.SetDateTime(dateStr, timeStr);
             SyncAfterHoursButtonVisibility();
@@ -190,6 +192,7 @@ namespace StockSim.Runtime.Household
                 sessionController.OnBillProcessed += HandleBillOrEmiUpdated;
                 sessionController.OnEmiProcessed += HandleEmiUpdated;
                 sessionController.OnShopItemPurchased += HandleShopItemPurchased;
+                sessionController.OnStopLossTriggered += HandleStopLossTriggered;
             }
 
             if (_clockController != null)
@@ -226,6 +229,7 @@ namespace StockSim.Runtime.Household
                 sessionController.OnBillProcessed -= HandleBillOrEmiUpdated;
                 sessionController.OnEmiProcessed -= HandleEmiUpdated;
                 sessionController.OnShopItemPurchased -= HandleShopItemPurchased;
+                sessionController.OnStopLossTriggered -= HandleStopLossTriggered;
             }
 
             if (_clockController != null)
@@ -256,6 +260,17 @@ namespace StockSim.Runtime.Household
         {
             SyncFinances();
             SyncMoods();
+        }
+
+        private void HandleStopLossTriggered(StopLossExecutionEvent evt)
+        {
+            SyncFinances();
+            bool inTrading = interactionCoordinator != null && interactionCoordinator.IsInTradingMode;
+            if (!inTrading && hudController != null && evt != null)
+            {
+                string msg = $"Stop Loss Triggered: Sold {evt.SharesSold} {evt.Ticker} @ {InvestorProTheme.FormatCurrency(evt.ExecutionPrice)} ({InvestorProTheme.FormatSignedCurrency(evt.RealizedPnLUsd)})";
+                hudController.ShowTransientSubtitle(msg, 8.0f);
+            }
         }
 
         private void HandleShopItemPurchased(ShopItemDefinition item)
